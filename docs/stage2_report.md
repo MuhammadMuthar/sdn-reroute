@@ -20,3 +20,12 @@ Where each number comes from:
 | 100 Mbit/s pilot (16 trials) | `results/dataset/regime-2026-10-26/regime_pilot.md` |
 | Damage and benefit per run in MB (0.03 ± 0.04, 38.9 ± 14.5) | `results/compare/compare-2026-10-26/chunk4_summary.md`, "Damage per run" table |
 | The 16-setting pilot (640 runs, 54.9 ± 9.3 %) | `results/regime/summary/regime_cells.md` (analysis/regime.py), cross-checked in `results/regime/summary/crosscheck.md` |
+
+## Expanded version (v2, 4 pages, 28 Nov 2026)
+
+`docs/EE353_Stage2_Milestone_v2_Mutahar_Uswa.pdf`: the same results in simpler words, with a summary box, a network diagram, seven figures drawn from the raw results, a status table against the proposal and the instructor's revisions, and a dated Stage 3 plan. It covers the same work as the 2-page report (nothing after 14 Nov). To rebuild:
+
+```bash
+python3 analysis/stage2_v2_figures.py      # figures/s2v2_*.png, docs/stage2_v2_numbers.md
+python3 docs/build_stage2_v2_pdf.py docs/EE353_Stage2_Milestone_v2_Mutahar_Uswa.pdf
+```
