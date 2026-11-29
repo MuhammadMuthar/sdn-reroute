@@ -21,7 +21,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import (Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table,
+from reportlab.platypus import (HRFlowable, Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table,
                                 TableStyle)
 
 OUT = sys.argv[1]
@@ -36,11 +36,12 @@ for fam in ("Serif", "Sans"):
     addMapping(fam, 0, 0, fam); addMapping(fam, 1, 0, fam + "-B")
     addMapping(fam, 0, 1, fam + "-I"); addMapping(fam, 1, 1, fam + "-BI")
 
-NAVY = colors.HexColor("#1f3b63")
-LINK = colors.HexColor("#1a4fa0")
-SOFT = colors.HexColor("#eef3f9")
-RULE = colors.HexColor("#b9c4d3")
-GREEN, AMBER, GREY = colors.HexColor("#2e8b57"), colors.HexColor("#c77d14"), colors.HexColor("#8a8a85")
+INK = colors.HexColor("#111111")        # headings, title, rules
+CHAR = colors.HexColor("#333333")       # charcoal accents
+SOFT = colors.HexColor("#f3f3f1")       # light grey box fill
+HEAD = colors.HexColor("#e4e4e2")       # table header fill
+RULE = colors.HexColor("#9a9a9a")       # thin grey rules
+GREEN, AMBER, GREY = colors.HexColor("#1e6b3a"), colors.HexColor("#9a5b00"), colors.HexColor("#6f6f6a")
 
 W = A4[0] - 30 * mm                      # text width
 FW = A4[0] - 36 * mm                     # reference width for figure sizes
@@ -48,18 +49,18 @@ SZ = 9.0
 P = ParagraphStyle("p", fontName="Serif", fontSize=SZ, leading=SZ * 1.25, alignment=TA_JUSTIFY,
                    spaceAfter=4)
 BUL = ParagraphStyle("b", parent=P, leftIndent=11, bulletIndent=2, spaceAfter=2.2, alignment=TA_LEFT)
-H1 = ParagraphStyle("h1", fontName="Sans-B", fontSize=12.2, leading=15, textColor=NAVY,
-                    spaceBefore=8, spaceAfter=3, keepWithNext=1)
-H2 = ParagraphStyle("h2", fontName="Sans-B", fontSize=10.2, leading=13, textColor=NAVY,
+H1 = ParagraphStyle("h1", fontName="Serif-B", fontSize=12.6, leading=15, textColor=INK,
+                    spaceBefore=7, spaceAfter=1, keepWithNext=1)
+H2 = ParagraphStyle("h2", fontName="Serif-B", fontSize=10.6, leading=13, textColor=INK,
                     spaceBefore=5, spaceAfter=2.5)
-TITLE = ParagraphStyle("t", fontName="Sans-B", fontSize=17, leading=21, alignment=TA_CENTER,
-                       textColor=NAVY, spaceAfter=3)
-SUB = ParagraphStyle("s", fontName="Sans", fontSize=10.5, leading=13.5, alignment=TA_CENTER,
+TITLE = ParagraphStyle("t", fontName="Serif-B", fontSize=18, leading=22, alignment=TA_CENTER,
+                       textColor=INK, spaceAfter=4)
+SUB = ParagraphStyle("s", fontName="Serif", fontSize=10.8, leading=13.5, alignment=TA_CENTER,
                      textColor=colors.HexColor("#333333"), spaceAfter=2)
 CAP = ParagraphStyle("cap", fontName="Serif", fontSize=8.5, leading=10.4, alignment=TA_JUSTIFY,
                      textColor=colors.HexColor("#333333"), spaceBefore=2, spaceAfter=8)
 CELL = ParagraphStyle("cell", fontName="Sans", fontSize=7.9, leading=9.6, alignment=TA_LEFT)
-CELLB = ParagraphStyle("cellb", parent=CELL, fontName="Sans-B", textColor=colors.white)
+CELLB = ParagraphStyle("cellb", parent=CELL, fontName="Sans-B", textColor=INK)
 BOXP = ParagraphStyle("boxp", parent=P, fontName="Serif", fontSize=9.4, leading=12, spaceAfter=0)
 BOXB = ParagraphStyle("boxb", parent=BOXP, leftIndent=11, bulletIndent=1, spaceAfter=2.6,
                       alignment=TA_LEFT)
@@ -71,6 +72,12 @@ TABN = [0]
 
 
 def p(text, st=P):
+    if st is H1:
+        S.append(Paragraph(text, st))
+        hr = HRFlowable(width="100%", thickness=0.7, color=INK, spaceBefore=0, spaceAfter=3)
+        hr.keepWithNext = 1
+        S.append(hr)
+        return
     S.append(Paragraph(text, st))
 
 
@@ -92,14 +99,17 @@ def fig(name, caption, width=None):
 def table(rows, widths, caption=None, bold_rows=(), status_col=None):
     data = [[Paragraph(str(c), CELLB if i == 0 else CELL) for c in r] for i, r in enumerate(rows)]
     t = Table(data, colWidths=widths, repeatRows=1)
-    st = [("BACKGROUND", (0, 0), (-1, 0), NAVY),
+    st = [("BACKGROUND", (0, 0), (-1, 0), HEAD),
           ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-          ("LINEBELOW", (0, 0), (-1, -1), 0.4, RULE),
+          ("LINEABOVE", (0, 0), (-1, 0), 1.0, INK),
+          ("LINEBELOW", (0, 0), (-1, 0), 0.6, INK),
+          ("LINEBELOW", (0, 1), (-1, -2), 0.3, colors.HexColor("#cfcfcf")),
+          ("LINEBELOW", (0, -1), (-1, -1), 1.0, INK),
           ("TOPPADDING", (0, 0), (-1, -1), 2.6), ("BOTTOMPADDING", (0, 0), (-1, -1), 3.2),
           ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4)]
     for i in range(1, len(rows)):
         if i % 2 == 0:
-            st.append(("BACKGROUND", (0, i), (-1, i), colors.HexColor("#f6f8fb")))
+            st.append(("BACKGROUND", (0, i), (-1, i), colors.HexColor("#f7f7f6")))
     for i in bold_rows:
         st.append(("BACKGROUND", (0, i), (-1, i), colors.HexColor("#eaf4ee")))
     if status_col is not None:
@@ -122,14 +132,14 @@ def table(rows, widths, caption=None, bold_rows=(), status_col=None):
 
 
 def box(title, items, intro=None):
-    inner = [Paragraph("<font name='Sans-B' color='#1f3b63' size='10.5'>%s</font>" % title, BOXP),
+    inner = [Paragraph("<font name='Serif-B' color='#111111' size='11'>%s</font>" % title, BOXP),
              Spacer(1, 3)]
     if intro:
         inner += [Paragraph(intro, BOXP), Spacer(1, 3)]
     inner += [Paragraph(it, BOXB, bulletText="•") for it in items]
     t = Table([[inner]], colWidths=[W])
     t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), SOFT),
-                           ("LINEBEFORE", (0, 0), (0, -1), 3, NAVY),
+                           ("LINEBEFORE", (0, 0), (0, -1), 2.5, CHAR),
                            ("LEFTPADDING", (0, 0), (-1, -1), 9), ("RIGHTPADDING", (0, 0), (-1, -1), 9),
                            ("TOPPADDING", (0, 0), (-1, -1), 7), ("BOTTOMPADDING", (0, 0), (-1, -1), 6)]))
     S.append(t)
@@ -163,7 +173,7 @@ info.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 0.6, RULE), ("LINEBELOW
                           ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
                           ("ALIGN", (0, 0), (-1, -1), "CENTER")]))
 S.append(Spacer(1, 3)); S.append(info)
-p("Code and all raw results: <link href='%s'><font color='#1a4fa0'>%s</font></link>" % (REPO_URL, REPO_URL),
+p("Code and all raw results: <link href='%s'><font color='#111111'><u>%s</u></font></link>" % (REPO_URL, REPO_URL),
   ParagraphStyle("u", parent=SUB, fontSize=9.5, spaceBefore=3, spaceAfter=8))
 
 box("Where the project stands (summary)", [
@@ -318,15 +328,15 @@ fig("s2v2_pilot_cells.png",
 # ================================================================ 6 improvement
 p("6. Our improvement and where it stands", H1)
 rule = Table([[Paragraph(
-    "<font name='Sans-B' color='#1f3b63'>Decision rule.</font> Move flow <i>f</i> from path <i>p</i> to "
+    "<font name='Serif-B' color='#111111'>Decision rule.</font> Move flow <i>f</i> from path <i>p</i> to "
     "path <i>q</i> only if<br/><br/>"
-    "<font name='Sans' size='10.5'>&nbsp;&nbsp;&nbsp;&nbsp;expected gain of <i>f</i> in the next 10 s "
-    "(bytes) &nbsp;&gt;&nbsp; predicted damage <i>C</i>(<i>f</i>, <i>p</i>, <i>q</i>) (bytes)"
-    "&nbsp;&nbsp;&nbsp;and&nbsp;&nbsp;&nbsp;<i>f</i> was not moved in the last 5 s.</font><br/><br/>"
+    "<font name='Serif' size='10.3'>&nbsp;&nbsp;&nbsp;&nbsp;expected gain of <i>f</i> in the next 10 s "
+    "(bytes) &nbsp;&gt;&nbsp; predicted damage <i>C</i>(<i>f</i>, <i>p</i>, <i>q</i>) (bytes),<br/>"
+    "&nbsp;&nbsp;&nbsp;&nbsp;and <i>f</i> was not moved in the last 5 s.</font><br/><br/>"
     "The gain comes from the load difference between the two paths and the flow's rate. <i>C</i> is "
     "predicted either by a hand-written formula with fitted coefficients or by the ML model.", BOXP)]],
     colWidths=[W])
-rule.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 0.8, NAVY), ("BACKGROUND", (0, 0), (-1, -1), SOFT),
+rule.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 0.8, INK), ("BACKGROUND", (0, 0), (-1, -1), colors.white),
                           ("LEFTPADDING", (0, 0), (-1, -1), 9), ("RIGHTPADDING", (0, 0), (-1, -1), 9),
                           ("TOPPADDING", (0, 0), (-1, -1), 7), ("BOTTOMPADDING", (0, 0), (-1, -1), 7)]))
 S.append(rule); S.append(Spacer(1, 6))
@@ -365,7 +375,7 @@ table([["Item from the proposal / revision", "Status", "Where, or plan"],
 
 # ================================================================ 8 plan
 p("8. Plan to the final submission (18 December)", H1)
-fig("s2v2_plan.png", "Timeline. Green: done. Blue: core work that will be completed. Hatched: stretch goals.",
+fig("s2v2_plan.png", "Timeline. Green: done. Dark grey: core work that will be completed. Hatched: stretch goals.",
     width=W * 0.74)
 p("<b>Main risk.</b> Even where moves hurt, a simple rule (for example, \"never move a flow onto a path more "
   "than twice as long\") might do as well as our model. We will add that rule as an extra baseline, so the "
@@ -373,7 +383,7 @@ p("<b>Main risk.</b> Even where moves hurt, a simple rule (for example, \"never 
 
 # ================================================================ 9 code
 p("9. Source code and how to reproduce", H1)
-p("All code, raw results and figures: <link href='%s'><font color='#1a4fa0'>%s</font></link> (install and run "
+p("All code, raw results and figures: <link href='%s'><font color='#111111'><u>%s</u></font></link> (install and run "
   "steps in the README). Every number and figure here is produced by a script from the raw results stored there; "
   "nothing is typed in, simulated or estimated. Experiments ran on a native Ubuntu laptop. "
   "<font name='Courier' size='8.4'>python3 analysis/stage2_v2_figures.py</font> redraws every figure in this "

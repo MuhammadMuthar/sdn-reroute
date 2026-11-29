@@ -67,7 +67,7 @@ S.append(table([["Name", "CMS ID", "Section"],
                 ["Uswa Fatima", "575207", "BESE-16 A"]],
                [45 * mm, 30 * mm, 30 * mm]))
 S.append(Paragraph("Instructor: Ali Hassan. Source code and all raw results: "
-                   "<font color='#1a4fa0'>%s</font>" % REPO_URL, C))
+                   "<font color='#111111'><u>%s</u></font>" % REPO_URL, C))
 
 S.append(Paragraph("1. Progress", H))
 S.append(Paragraph(
@@ -196,7 +196,7 @@ S.append(Paragraph(
 
 S.append(Paragraph("7. Source code", H))
 S.append(Paragraph(
-    "<font color='#1a4fa0'>%s</font> (public). README.md gives install and run commands; "
+    "<font color='#111111'><u>%s</u></font> (public). README.md gives install and run commands; "
     "every number and figure in this report is produced by a script in the repository from the "
     "raw results stored there (<i>analysis/stage2_report.py</i> for Table 1 and Figure 1). "
     "Experiments were run on a native Ubuntu laptop; nothing here is simulated or estimated."
