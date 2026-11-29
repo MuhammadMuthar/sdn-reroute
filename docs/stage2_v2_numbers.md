@@ -1,0 +1,45 @@
+# Stage 2 report v2: numbers behind the figures
+
+Written by `analysis/stage2_v2_figures.py` from raw result files.
+
+- ECMP, elephants sharing an uplink = 1: mean goodput 8.70 Mbit/s (n = 19 flows)
+- ECMP, elephants sharing an uplink = 2: mean goodput 4.42 Mbit/s (n = 12 flows)
+- ECMP, elephants sharing an uplink = 3: mean goodput 3.09 Mbit/s (n = 9 flows)
+- ECMP runs by elephants on the busiest uplink: {1: np.int64(1), 2: np.int64(6), 3: np.int64(3), 4: np.int64(0)}
+- ECMP: goodput 5.94 ± 1.04, worst 4.60 ± 1.09, FCT p50 50.5 ± 6.7, p99 1157 ± 63, moves/min 0.0 ± 0.0
+- Hedera-style: goodput 8.54 ± 0.11, worst 8.33 ± 0.16, FCT p50 63.3 ± 1.8, p99 1131 ± 32, moves/min 3.8 ± 1.6
+- Margin + cooldown: goodput 8.49 ± 0.11, worst 8.31 ± 0.16, FCT p50 63.4 ± 2.4, p99 1113 ± 16, moves/min 4.8 ± 2.4
+- Ours: formula: goodput 8.48 ± 0.19, worst 8.30 ± 0.22, FCT p50 63.3 ± 1.7, p99 1119 ± 27, moves/min 5.2 ± 2.5
+- Ours: ML model: goodput 8.35 ± 0.22, worst 8.16 ± 0.27, FCT p50 63.0 ± 2.2, p99 1130 ± 17, moves/min 7.6 ± 3.3
+- paired, Hedera-style vs ECMP, eleph_goodput_mean: +2.59 [1.62, 3.56] Mbit/s
+- paired, Margin + cooldown vs Hedera-style, eleph_goodput_mean: -0.05 [-0.11, 0.01] Mbit/s
+- paired, Ours (formula) vs Hedera-style, eleph_goodput_mean: -0.05 [-0.23, 0.13] Mbit/s
+- paired, Ours (ML) vs Hedera-style, eleph_goodput_mean: -0.18 [-0.39, 0.02] Mbit/s
+- paired, Hedera-style vs ECMP, reroutes_per_min: +3.80 [2.23, 5.37] /min
+- paired, Margin + cooldown vs Hedera-style, reroutes_per_min: +1.00 [-1.26, 3.26] /min
+- paired, Ours (formula) vs Hedera-style, reroutes_per_min: +1.40 [-1.22, 4.02] /min
+- paired, Ours (ML) vs Hedera-style, reroutes_per_min: +3.80 [1.24, 6.36] /min
+- 60 deliberate reroutes, destination-path loss over 10 s: -0.010 ± 0.012 Mbit/s; 58 of 60 within ±0.1
+- model error, mean: 29.0 ± 12.2 kB per move
+- model error, formula: 29.9 ± 12.5 kB per move
+- model error, tree: 30.5 ± 14.8 kB per move
+- model error, gbr: 31.4 ± 12.9 kB per move
+- pilot trace 100 Mbit/s (trials [10, 11, 12, 13, 14]): mean goodput 0-10 s after the move, moved 40.4, reference 95.3 Mbit/s
+- pilot trace 10 Mbit/s (trials [10, 11, 12, 13, 14]): mean goodput 0-10 s after the move, moved 6.9, reference 9.5 Mbit/s
+- pilot cell 10 Mbit/s cubic RACK on 1/50 ms slow->fast empty: 1.0 ± 2.7 % of link (no damage)
+- pilot cell 10 Mbit/s bbr RACK on 1/50 ms slow->fast empty: 0.0 ± 1.2 % of link (no damage)
+- pilot cell 100 Mbit/s cubic RACK on 1/50 ms slow->fast empty: 4.1 ± 8.0 % of link (no damage)
+- pilot cell 100 Mbit/s bbr RACK on 1/50 ms slow->fast empty: -0.3 ± 1.4 % of link (no damage)
+- pilot cell 10 Mbit/s cubic RACK on 1/50 ms slow->fast busy: -0.2 ± 0.1 % of link (no damage)
+- pilot cell 10 Mbit/s bbr RACK on 1/50 ms slow->fast busy: -1.1 ± 0.7 % of link (no damage)
+- pilot cell 100 Mbit/s cubic RACK on 1/50 ms slow->fast busy: -0.3 ± 0.3 % of link (no damage)
+- pilot cell 100 Mbit/s bbr RACK on 1/50 ms slow->fast busy: -0.7 ± 0.7 % of link (no damage)
+- pilot cell 10 Mbit/s cubic RACK on 1/50 ms fast->slow empty: 25.9 ± 10.8 % of link (DAMAGE)
+- pilot cell 10 Mbit/s bbr RACK on 1/50 ms fast->slow empty: 31.8 ± 29.2 % of link (DAMAGE)
+- pilot cell 100 Mbit/s cubic RACK on 1/50 ms fast->slow empty: 54.9 ± 9.3 % of link (DAMAGE)
+- pilot cell 100 Mbit/s bbr RACK on 1/50 ms fast->slow empty: 77.1 ± 9.6 % of link (DAMAGE)
+- pilot cell 10 Mbit/s cubic RACK on 1/50 ms fast->slow busy: 0.1 ± 0.1 % of link (no damage)
+- pilot cell 10 Mbit/s bbr RACK on 1/50 ms fast->slow busy: -0.0 ± 1.2 % of link (no damage)
+- pilot cell 100 Mbit/s cubic RACK on 1/50 ms fast->slow busy: 0.1 ± 0.3 % of link (no damage)
+- pilot cell 100 Mbit/s bbr RACK on 1/50 ms fast->slow busy: 0.3 ± 1.3 % of link (no damage)
+- pilot: 8 of 64 cells show damage; all are fast->slow onto an empty 1/50 ms path
