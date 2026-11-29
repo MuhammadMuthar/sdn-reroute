@@ -163,7 +163,7 @@ def on_page(canvas, doc):
 
 # ======================================================================= title
 p("Learning the Cost of Rerouting: Disruption-Aware Elephant-Flow Load Balancing in SDN", TITLE)
-p("EE-353 Computer Networks &nbsp;|&nbsp; Stage 2: Milestone Report &nbsp;|&nbsp; 15 November 2026", SUB)
+p("EE-353 Computer Networks &nbsp;|&nbsp; Stage 2: Milestone Report &nbsp;|&nbsp; 29 November 2026", SUB)
 info = Table([[Paragraph("<b>Mutahar</b> &nbsp;CMS 540395", CELL),
                Paragraph("<b>Uswa Fatima</b> &nbsp;CMS 575207", CELL),
                Paragraph("<b>Section</b> BESE-16 A", CELL),
@@ -362,9 +362,9 @@ table([["Item from the proposal / revision", "Status", "Where, or plan"],
        ["Baselines: ECMP and Hedera-style", "Done", "Sections 3 and 4, Table 2."],
        ["Hermes-style margin + cooldown baseline", "Done", "\"Margin + cooldown\" controller, Table 2."],
        ["Ablations: margin-only; formula vs learned model", "Partly",
-        "Formula vs ML done (Figure 4b). Margin-only: Stage 3, week of 18 Nov."],
-       ["Train on one topology, test on another", "Stage 3", "Needs the k = 4 fat-tree; 24 Nov to 4 Dec."],
-       ["LetFlow-style flowlet check (approximate in OVS)", "Stretch", "If the core is finished; 1 to 10 Dec."],
+        "Formula vs ML done (Figure 4b). Margin-only: Stage 3, 1 to 6 Dec."],
+       ["Train on one topology, test on another", "Stage 3", "Needs the k = 4 fat-tree; 4 to 11 Dec."],
+       ["LetFlow-style flowlet check (approximate in OVS)", "Stretch", "If the core is finished; 9 to 14 Dec."],
        ["Comparison with DQN and ACO / PSO / GA / ABC / GWO", "Stretch", "Same window; core results come first."],
        ["Raspberry Pi + Open vSwitch hardware test", "Stretch",
         "Compatibility checked on paper: Pi 4/5 with USB Ethernet can run our switch setup. Run if time allows."]],
@@ -375,7 +375,7 @@ table([["Item from the proposal / revision", "Status", "Where, or plan"],
 
 # ================================================================ 8 plan
 p("8. Plan to the final submission (18 December)", H1)
-fig("s2v2_plan.png", "Timeline. Green: done. Dark grey: core work that will be completed. Hatched: stretch goals.",
+fig("s2v2_plan.png", "Timeline. The Stage 2 deadline was extended by two weeks, to 29 November. Green: done. Dark grey: core work that will be completed. Hatched: stretch goals.",
     width=W * 0.74)
 p("<b>Main risk.</b> Even where moves hurt, a simple rule (for example, \"never move a flow onto a path more "
   "than twice as long\") might do as well as our model. We will add that rule as an extra baseline, so the "

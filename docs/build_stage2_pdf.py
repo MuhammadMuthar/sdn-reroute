@@ -61,7 +61,7 @@ S = []
 S.append(Paragraph("Learning the Cost of Rerouting: Disruption-Aware Elephant-Flow "
                    "Load Balancing in SDN", T))
 S.append(Paragraph("<b>EE-353 Computer Networks, Stage 2: Milestone Report</b> "
-                   "(15 November 2026)", C))
+                   "(29 November 2026)", C))
 S.append(table([["Name", "CMS ID", "Section"],
                 ["Mutahar", "540395", "BESE-16 A"],
                 ["Uswa Fatima", "575207", "BESE-16 A"]],

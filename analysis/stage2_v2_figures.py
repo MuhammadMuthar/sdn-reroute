@@ -352,13 +352,13 @@ def fig_pilot():
 def fig_plan():
     tasks = [  # (label, start, end, kind)
         ("Pilot study, 16 settings (go / no-go)", "2026-11-13", "2026-11-14", "done"),
-        ("Stage 2 report", "2026-11-13", "2026-11-15", "done"),
-        ("All 5 controllers on the long-path network", "2026-11-16", "2026-11-23", "core"),
-        ("Add path length to the cost model; margin-only test", "2026-11-18", "2026-11-26", "core"),
-        ("k = 4 fat-tree; train on one network, test on another", "2026-11-24", "2026-12-04", "core"),
-        ("AI-training traffic (synchronised big flows)", "2026-11-30", "2026-12-06", "core"),
-        ("Stretch: LetFlow-style, PSO/GA/ACO/ABC/GWO, DQN, Pi", "2026-12-01", "2026-12-10", "stretch"),
-        ("Final paper, README, demo video", "2026-12-06", "2026-12-18", "core"),
+        ("Stage 2 report (deadline extended to 29 Nov)", "2026-11-13", "2026-11-29", "done"),
+        ("All 5 controllers on the long-path network", "2026-11-30", "2026-12-04", "core"),
+        ("Add path length to the cost model; margin-only test", "2026-12-01", "2026-12-06", "core"),
+        ("k = 4 fat-tree; train on one network, test on another", "2026-12-04", "2026-12-11", "core"),
+        ("AI-training traffic (synchronised big flows)", "2026-12-08", "2026-12-12", "core"),
+        ("Stretch: LetFlow-style, PSO/GA/ACO/ABC/GWO, DQN, Pi", "2026-12-09", "2026-12-14", "stretch"),
+        ("Final paper, README, demo video", "2026-12-10", "2026-12-18", "core"),
     ]
     col = {"done": "#2e7d4f", "core": "#4d4d4d", "stretch": "#d6d4cc"}
     fig, ax = plt.subplots(figsize=(7.2, 2.35))
@@ -368,7 +368,7 @@ def fig_plan():
         ax.barh(-i, e - s, left=s, height=0.62, color=col[k], alpha=0.9,
                 hatch="///" if k == "stretch" else None, edgecolor="white" if k != "stretch" else "#999")
         ax.text(6.5, -i, lab, ha="right", va="center", fontsize=7.6)
-    for d, lab in (("2026-11-15", "Stage 2\n15 Nov"), ("2026-12-18", "Stage 3\n18 Dec")):
+    for d, lab in (("2026-11-29", "Stage 2\n29 Nov"), ("2026-12-18", "Stage 3\n18 Dec")):
         x = (pd.Timestamp(d) - base).days + 0.5
         ax.plot([x, x], [-len(tasks) + 0.4, 0.55], color=RED, lw=1, ls="--")
         ax.text(x, 0.65, lab, ha="center", va="bottom", fontsize=6.6, color=RED)
