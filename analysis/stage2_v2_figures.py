@@ -34,9 +34,9 @@ CTRLS = ["ecmp", "hedera", "cooldown", "costaware_formula", "costaware_ml"]
 NAME = {"ecmp": "ECMP", "hedera": "Hedera-\nstyle", "cooldown": "Margin +\ncooldown",
         "costaware_formula": "Ours:\nformula", "costaware_ml": "Ours:\nML model"}
 FLAT = {k: v.replace("-\n", "-").replace("\n", " ") for k, v in NAME.items()}
-COLOR = {"ecmp": "#8a8a85", "hedera": "#d98324", "cooldown": "#2f6fc4",
+COLOR = {"ecmp": "#8a8a85", "hedera": "#d98324", "cooldown": "#8c564b",
          "costaware_formula": "#2e8b57", "costaware_ml": "#7b4bb3"}
-INK, GRID, RED, BLUE = "#222222", "#e8e7e2", "#c0392b", "#2f6fc4"
+INK, GRID, RED, BLUE = "#222222", "#e8e7e2", "#b03a2e", "#4d4d4d"
 
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 8, "axes.edgecolor": "#555",
                      "axes.linewidth": 0.7, "xtick.color": "#333", "ytick.color": "#333"})
@@ -84,10 +84,10 @@ def fig_network():
             lw = 1.0 + (0.9 if d == "10 ms" else 0.45 if d == "5 ms" else 0)
             ax.plot([xs, xl], [29, 17.5], color="#9aa3ad", lw=lw, zorder=0)
     for xs, n, d in spines:
-        box(xs, 30.5, 9, 4.2, n, "#eaf1fb", BLUE, bold=True)
+        box(xs, 30.5, 9, 4.2, n, "#f1f1ef", "#333333", bold=True)
         ax.text(xs, 34.6, "delay %s" % d, ha="center", fontsize=6.8, color="#444")
     for xl, n in leaves:
-        box(xl, 16.5, 12, 4.2, n, "#fdf0e3", "#d98324", bold=True)
+        box(xl, 16.5, 12, 4.2, n, "#e6e6e3", "#333333", bold=True)
     hosts1, hosts2 = [18, 26, 34, 42], [58, 66, 74, 82]
     for i, x in enumerate(hosts1 + hosts2):
         xl = 30 if x < 50 else 70
@@ -132,7 +132,7 @@ def fig_ecmp():
     style(ax, "(a) A big flow that collides gets half or a third")
     ax = axs[1]
     cnt = runs.max_elephants_per_uplink.value_counts().reindex([1, 2, 3, 4], fill_value=0)
-    ax.bar(cnt.index, cnt.values, color=[BLUE, "#d98324", RED, RED], width=0.6, alpha=0.85)
+    ax.bar(cnt.index, cnt.values, color=["#9a9a95", "#d98324", RED, RED], width=0.6, alpha=0.9)
     for k, c in cnt.items():
         ax.text(k, c + 0.12, str(c), ha="center", fontsize=7.4)
     ax.set_xticks([1, 2, 3, 4])
@@ -320,7 +320,7 @@ def fig_pilot():
     fig, ax = plt.subplots(figsize=(7.2, 2.25))
     moves = [("slow->fast", 0, "to a faster path,\nempty"), ("slow->fast", 1, "to a faster path,\nbusy"),
              ("fast->slow", 0, "to a slower path,\nempty"), ("fast->slow", 1, "to a slower path,\nbusy")]
-    settings = [(10, "cubic", "#7fb3e6"), (10, "bbr", "#2f6fc4"), (100, "cubic", "#f0a58a"), (100, "bbr", RED)]
+    settings = [(10, "cubic", "#bdbdb8"), (10, "bbr", "#5f5f5b"), (100, "cubic", "#f0a58a"), (100, "bbr", RED)]
     wbar = 0.19
     for i, (dirn, nq, lab) in enumerate(moves):
         for s, (rate, cc, col) in enumerate(settings):
@@ -352,15 +352,15 @@ def fig_pilot():
 def fig_plan():
     tasks = [  # (label, start, end, kind)
         ("Pilot study, 16 settings (go / no-go)", "2026-11-13", "2026-11-14", "done"),
-        ("Stage 2 report", "2026-11-13", "2026-11-15", "done"),
-        ("All 5 controllers on the long-path network", "2026-11-16", "2026-11-23", "core"),
-        ("Add path length to the cost model; margin-only test", "2026-11-18", "2026-11-26", "core"),
-        ("k = 4 fat-tree; train on one network, test on another", "2026-11-24", "2026-12-04", "core"),
-        ("AI-training traffic (synchronised big flows)", "2026-11-30", "2026-12-06", "core"),
-        ("Stretch: LetFlow-style, PSO/GA/ACO/ABC/GWO, DQN, Pi", "2026-12-01", "2026-12-10", "stretch"),
-        ("Final paper, README, demo video", "2026-12-06", "2026-12-18", "core"),
+        ("Stage 2 report (deadline extended to 29 Nov)", "2026-11-13", "2026-11-29", "done"),
+        ("All 5 controllers on the long-path network", "2026-11-30", "2026-12-04", "core"),
+        ("Add path length to the cost model; margin-only test", "2026-12-01", "2026-12-06", "core"),
+        ("k = 4 fat-tree; train on one network, test on another", "2026-12-04", "2026-12-11", "core"),
+        ("AI-training traffic (synchronised big flows)", "2026-12-08", "2026-12-12", "core"),
+        ("Stretch: LetFlow-style, PSO/GA/ACO/ABC/GWO, DQN, Pi", "2026-12-09", "2026-12-14", "stretch"),
+        ("Final paper, README, demo video", "2026-12-10", "2026-12-18", "core"),
     ]
-    col = {"done": "#2e8b57", "core": BLUE, "stretch": "#c9c6bd"}
+    col = {"done": "#2e7d4f", "core": "#4d4d4d", "stretch": "#d6d4cc"}
     fig, ax = plt.subplots(figsize=(7.2, 2.35))
     base = pd.Timestamp("2026-11-01")
     for i, (lab, a, b, k) in enumerate(tasks):
@@ -368,7 +368,7 @@ def fig_plan():
         ax.barh(-i, e - s, left=s, height=0.62, color=col[k], alpha=0.9,
                 hatch="///" if k == "stretch" else None, edgecolor="white" if k != "stretch" else "#999")
         ax.text(6.5, -i, lab, ha="right", va="center", fontsize=7.6)
-    for d, lab in (("2026-11-15", "Stage 2\n15 Nov"), ("2026-12-18", "Stage 3\n18 Dec")):
+    for d, lab in (("2026-11-29", "Stage 2\n29 Nov"), ("2026-12-18", "Stage 3\n18 Dec")):
         x = (pd.Timestamp(d) - base).days + 0.5
         ax.plot([x, x], [-len(tasks) + 0.4, 0.55], color=RED, lw=1, ls="--")
         ax.text(x, 0.65, lab, ha="center", va="bottom", fontsize=6.6, color=RED)
