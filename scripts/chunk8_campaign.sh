@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 SYS=net.ipv4.tcp_congestion_control=cubic,net.ipv4.tcp_recovery=1
 DS=results/ftdata/ftdata-2026-11-30
 CTRLS=ecmp,hedera,cooldown,costaware_formula,costaware_ml
-INH="systemd-inhibit --what=sleep:idle --who=sdn-reroute --why=chunk8"
+INH="systemd-inhibit --what=sleep:idle:handle-lid-switch --who=sdn-reroute --why=chunk8"
 case "${1:-}" in
   dataset)
     [ -f $DS/jobs.json ] || python3 experiments/ft_design.py --trials 40 --seed 88 --out $DS/jobs.json

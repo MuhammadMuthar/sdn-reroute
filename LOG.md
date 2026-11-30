@@ -1865,3 +1865,54 @@ moves, flaps, moves onto cores 3/4, background goodput, retransmissions.
   baseline's with non-overlapping fold CIs.
 - Allowed after feasibility, before any campaign (logged): B, g, background
   rate, run length, warm-up; nothing after the first campaign run.
+
+### Chunk 8 runs and results (2026-11-30)
+- Feasibility (boot 2ae484d3, results/ft/feas*): fat-tree, proxy ARP (all 240
+  pairs ping, 0 % loss), VLAN paths, pins/moves, degrade, probes and cost-aware
+  wiring all work; ~78 s per run. No parameter changed after feasibility.
+- Damage dataset (scripts/chunk8_campaign.sh dataset): trials 1-30 (60 runs) on
+  boot 2ae484d3, 16:14-17:33 PKT. The laptop was on battery from at least
+  16:50 and lost power at 17:33 (journal ends mid-run, no shutdown entry);
+  the partial run t31-move was deleted. Trials 31-40 ran on boot bd003a2b
+  (19:07-19:33). Every flow in a trial is pinned, so the ECMP hash plays no
+  part and both arms of each trial are on one boot. From then on the whole
+  chain ran detached (scripts/chunk8_all.sh, setsid nohup, systemd-inhibit
+  sleep:idle:handle-lid-switch).
+- Dataset (results/ftdata/ftdata-2026-11-30/dataset): 40 of 40 trials usable.
+  Training-time delay of one move, Delta (s, mean ± 95 % CI): all -0.07 ±
+  0.47; fast -> slow +0.43 ± 0.92 (n 15); slow -> fast -0.47 ± 0.84 (n 14);
+  same class -0.25 ± 0.76 (n 11). No class has a CI that excludes 0.
+- Models (results/model/model8-2026-11-30, models/chunk8), target C =
+  cost_round_bytes, 10-fold group CV, MAE MB (mean ± 95 % CI over folds):
+  mean 24.7 ± 8.9, formula (with the gain term) 13.6 ± 5.8, tree 17.4 ± 6.0,
+  gbr 14.4 ± 5.5; decision agreement 0.53-0.62. Pre-registered test (fold
+  CIs not overlapping the mean's): NOT met by any estimator; the ML model
+  does not "work" by our own rule.
+- Topology split (dest_total_deficit_W10, MAE kB [bootstrap CI]): leaf-spine
+  -> fat-tree: mean 7510 [5495, 9899], formula 7701, tree 8249, gbr 7074
+  [5139, 9439] (fat-tree's own mean 7374): no estimator transfers better than
+  a constant. Fat-tree -> leaf-spine: mean 2243 [1056, 3931], formula 4852,
+  tree 7021, gbr 4592: the learned estimators are worse than the constant.
+- Comparison (scripts/chunk8_campaign.sh w1, w2): all 100 runs on boot
+  bd003a2b (W1 19:33-20:37, W2 20:37-21:42 PKT), no errors, no exclusions.
+  analysis/chunk8.py -> results/ft/summary/chunk8_summary.md,
+  figures/chunk8_comparison.png. Mean round time (s), W1 / W2: ECMP 2.85 /
+  3.11, Hedera-style 2.40 / 2.91, cooldown 2.22 / 3.04, formula 2.28 / 3.12,
+  ML 2.61 / 3.09. Moves per run W1 / W2: 0, 123 / 149, 25 / 32, 50 / 56,
+  52 / 60.
+- P1: supported in W1 (Hedera-style - ECMP -0.45 [-0.71, -0.20] s), NOT in W2
+  (-0.19 [-0.79, 0.40]). P2 supported in both (formula -73 / -93, ML -71 /
+  -89 moves per run vs Hedera-style).
+- Decision: FAIL. No cost-aware controller is below both Hedera-style and
+  cooldown-only in either workload; ML is worse than both in W1 (+0.21
+  [0.06, 0.35] vs Hedera-style, +0.39 [0.06, 0.71] vs cooldown). On p99 in
+  W2 both cost-aware controllers are worse than Hedera-style (+0.87 [0.40,
+  1.34], +0.98 [0.51, 1.45]), as is cooldown (+1.36): holding back moves
+  costs tail rounds once a link degrades.
+- The degrade hurt ECMP less than in feasibility (3.11 s vs 5.23 s for seed
+  101): it only matters when a ring flow's ECMP path crosses a11 -> c1, which
+  depends on the seed.
+- Check: per-run mean round times recomputed from rounds.csv and the five
+  key contrasts recomputed with separate code (pandas + scipy t): identical.
+  Not yet independently recomputed from the raw receiver files by a separate
+  agent.
