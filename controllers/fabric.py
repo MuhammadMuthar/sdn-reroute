@@ -40,21 +40,37 @@ from os_ken.controller import ofp_event
 from os_ken.controller.handler import CONFIG_DISPATCHER, MAIN_DISPATCHER
 from os_ken.controller.handler import set_ev_cls
 from os_ken.lib import hub
+from os_ken.lib.packet import arp, ethernet, packet
 from os_ken.ofproto import ofproto_v1_3
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from topologies import ftlayout  # noqa: E402
 from topologies.layout import layout  # noqa: E402
 
 PRIO_HOST, PRIO_REMOTE, PRIO_PIN = 100, 10, 200
+PRIO_ARP = 300                 # fat-tree only: ARP to the controller (proxy ARP)
+OFPVID_PRESENT = 0x1000
 
 
 class FabricController(app_manager.OSKenApp):
     OFP_VERSIONS = [ofproto_v1_3.OFP_VERSION]
     APP_NAME = "fabric"
+    ft = False                 # set per instance from FABRIC_TOPO (Chunk 8)
+    agg_of_dpid = {}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.lay = layout(int(os.environ.get("FABRIC_HOSTS_PER_LEAF", "2")))
+        # Chunk 8: FABRIC_TOPO=fattree switches to the k=4 fat-tree
+        # (topologies/ftlayout.py); "leaf" then means the ingress edge and
+        # "spine k" the path through core k. Unset: the leaf-spine, unchanged.
+        self.ft = os.environ.get("FABRIC_TOPO", "leafspine") == "fattree"
+        if self.ft:
+            self.lay = ftlayout.layout()
+            self.agg_of_dpid = {d: pi for pi, d in self.lay["agg_dpid"].items()}
+        else:
+            self.lay = layout(int(os.environ.get("FABRIC_HOSTS_PER_LEAF", "2")))
+            self.agg_of_dpid = {}
+        self.n_arp = 0
         self.by_ip = {h["ip"]: h for h in self.lay["hosts"]}
         self.leaf_of_dpid = {d: j for j, d in self.lay["leaf_dpid"].items()}
         self.spine_of_dpid = {d: k for k, d in self.lay["spine_dpid"].items()}
@@ -75,6 +91,21 @@ class FabricController(app_manager.OSKenApp):
         """Actions for traffic entering `leaf` towards remote `host`."""
         raise NotImplementedError
 
+    def n_switches(self):
+        return len(self.leaf_of_dpid) + len(self.spine_of_dpid) + len(self.agg_of_dpid)
+
+    def path_actions(self, parser, leaf, k):
+        """Actions that send a packet entering `leaf` onto path (spine/core) k."""
+        if not self.ft:
+            return [parser.OFPActionOutput(int(k))]
+        return [parser.OFPActionPushVlan(0x8100),
+                parser.OFPActionSetField(vlan_vid=OFPVID_PRESENT | int(k)),
+                parser.OFPActionOutput(ftlayout.agg_of_path(int(k)))]
+
+    def core_port(self, dleaf):
+        """Port of a spine/core towards the destination leaf/edge."""
+        return ftlayout.edge_pj(dleaf)[0] if self.ft else dleaf
+
     # ---- static forwarding -------------------------------------------------
     @set_ev_cls(ofp_event.EventOFPSwitchFeatures, CONFIG_DISPATCHER)
     def switch_features_handler(self, ev):
@@ -85,6 +116,11 @@ class FabricController(app_manager.OSKenApp):
 
     def _configure(self, dp):
         parser = dp.ofproto_parser
+        if self.ft:
+            if not self._configure_ft(dp):
+                return
+            hub.spawn(self._mark_ready, dp)
+            return
         if dp.id in self.spine_of_dpid:
             for h in self.lay["hosts"]:
                 self._flow(dp, PRIO_HOST, parser.OFPMatch(eth_dst=h["mac"]),
@@ -106,13 +142,81 @@ class FabricController(app_manager.OSKenApp):
         # busy running this handler, so wait for it in a separate green thread.
         hub.spawn(self._mark_ready, dp)
 
+    def _configure_ft(self, dp):
+        """Fat-tree static rules (topologies/ftlayout.py). Returns False for an
+        unknown dpid."""
+        ofp, parser = dp.ofproto, dp.ofproto_parser
+        hosts = self.lay["hosts"]
+        if dp.id in self.spine_of_dpid:                     # core: by destination
+            for h in hosts:
+                self._flow(dp, PRIO_HOST, parser.OFPMatch(eth_dst=h["mac"]),
+                           [parser.OFPActionOutput(h["pod"])])
+        elif dp.id in self.agg_of_dpid:
+            p, i = self.agg_of_dpid[dp.id]
+            for h in hosts:                                 # down, by destination
+                if h["pod"] == p:
+                    self._flow(dp, PRIO_HOST, parser.OFPMatch(eth_dst=h["mac"]),
+                               [parser.OFPActionOutput(h["edge_j"])])
+            for k in (2 * i - 1, 2 * i):                    # up, by path label
+                self._flow(dp, PRIO_REMOTE, parser.OFPMatch(vlan_vid=OFPVID_PRESENT | k),
+                           [parser.OFPActionOutput(ftlayout.agg_up_port(k))])
+        elif dp.id in self.leaf_of_dpid:
+            e = self.leaf_of_dpid[dp.id]
+            self.leaf_setup(dp, e)
+            self._flow(dp, PRIO_ARP, parser.OFPMatch(eth_type=0x0806),
+                       [parser.OFPActionOutput(ofp.OFPP_CONTROLLER, ofp.OFPCML_NO_BUFFER)])
+            for h in hosts:
+                if h["leaf"] == e:
+                    out = parser.OFPActionOutput(h["port"])
+                    self._flow(dp, PRIO_HOST, parser.OFPMatch(
+                        eth_dst=h["mac"], vlan_vid=(OFPVID_PRESENT, OFPVID_PRESENT)),
+                        [parser.OFPActionPopVlan(), out])
+                    self._flow(dp, PRIO_HOST, parser.OFPMatch(
+                        eth_dst=h["mac"], vlan_vid=ofp.OFPVID_NONE), [out])
+                else:
+                    self._flow(dp, PRIO_REMOTE, parser.OFPMatch(eth_dst=h["mac"]),
+                               self.remote_actions(dp, e, h))
+        else:
+            self.logger.warning("unknown dpid %016x, no rules installed", dp.id)
+            return False
+        return True
+
+    # ---- proxy ARP (fat-tree) ------------------------------------------------
+    @set_ev_cls(ofp_event.EventOFPPacketIn, MAIN_DISPATCHER)
+    def arp_packet_in_handler(self, ev):
+        try:
+            self._arp_in(ev.msg)
+        except Exception:
+            self.logger.exception("ARP packet-in failed")
+
+    def _arp_in(self, msg):
+        pkt = packet.Packet(msg.data)
+        a = pkt.get_protocol(arp.arp)
+        if a is None or a.opcode != arp.ARP_REQUEST:
+            return
+        h = self.by_ip.get(a.dst_ip)
+        if h is None:
+            return
+        dp = msg.datapath
+        ofp, parser = dp.ofproto, dp.ofproto_parser
+        rep = packet.Packet()
+        rep.add_protocol(ethernet.ethernet(ethertype=0x0806, dst=a.src_mac, src=h["mac"]))
+        rep.add_protocol(arp.arp(opcode=arp.ARP_REPLY, src_mac=h["mac"], src_ip=a.dst_ip,
+                                 dst_mac=a.src_mac, dst_ip=a.src_ip))
+        rep.serialize()
+        dp.send_msg(parser.OFPPacketOut(datapath=dp, buffer_id=ofp.OFP_NO_BUFFER,
+                                        in_port=ofp.OFPP_CONTROLLER,
+                                        actions=[parser.OFPActionOutput(msg.match["in_port"])],
+                                        data=rep.data))
+        self.n_arp += 1
+
     def _mark_ready(self, dp):
         if not self._barrier(dp):
             self.logger.error("switch %016x: no barrier reply", dp.id)
             return
         self.dps[dp.id] = dp
         self.logger.info("switch %016x configured (%d/%d)", dp.id, len(self.dps),
-                         len(self.leaf_of_dpid) + len(self.spine_of_dpid))
+                         self.n_switches())
 
     def _flow(self, dp, prio, match, actions, command=None, cookie=0, idle_timeout=0):
         ofp, parser = dp.ofproto, dp.ofproto_parser
@@ -161,7 +265,7 @@ class FabricController(app_manager.OSKenApp):
         ofp, parser = dp.ofproto, dp.ofproto_parser
         t_sent = time.time()
         xid = self._flow(dp, PRIO_PIN, self._pin_match(parser, f),
-                         [parser.OFPActionOutput(int(spine))],
+                         self.path_actions(parser, leaf, spine),
                          command=ofp.OFPFC_MODIFY_STRICT if modify else ofp.OFPFC_ADD)
         ok = self._barrier(dp)      # an error reply precedes the barrier reply
         t_barrier = time.time()
@@ -188,9 +292,10 @@ class FabricController(app_manager.OSKenApp):
                     req = json.loads(line)
                     cmd = req.get("cmd")
                     if cmd == "status":
-                        n = len(self.leaf_of_dpid) + len(self.spine_of_dpid)
+                        n = self.n_switches()
                         rep = dict(ready=len(self.dps) == n, app=self.APP_NAME,
-                                   dpids=sorted("%016x" % d for d in self.dps))
+                                   dpids=sorted("%016x" % d for d in self.dps),
+                                   n_arp=self.n_arp)
                     elif cmd in ("pin", "move"):
                         rep = self.set_path(req["flow"], req["spine"], cmd == "move")
                         self.logger.info("%s %s -> spine %s ok=%s", cmd, req["flow"],

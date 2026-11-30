@@ -1,0 +1,186 @@
+== l1 dump-group-stats
+OFPST_GROUP reply (OF1.3) (xid=0x6):
+ group_id=1,duration=45.106s,ref_count=5,packet_count=477703,byte_count=714828868,bucket0:packet_count=3105,byte_count=2478420,bucket1:packet_count=23124,byte_count=33011593,bucket2:packet_count=227010,byte_count=341550802,bucket3:packet_count=224464,byte_count=337788053
+== l1 dump-flows
+ cookie=0x0, duration=34.037s, table=0, n_packets=226866, n_bytes=343475124, priority=200,tcp,nw_src=10.0.0.3,nw_dst=10.0.0.7,tp_src=40558,tp_dst=5203 actions=output:"l1-s1"
+ cookie=0x0, duration=34.036s, table=0, n_packets=223880, n_bytes=338954320, priority=200,tcp,nw_src=10.0.0.2,nw_dst=10.0.0.6,tp_src=40607,tp_dst=5202 actions=output:"l1-s2"
+ cookie=0x0, duration=45.148s, table=0, n_packets=80528, n_bytes=5353318, priority=100,dl_dst=00:00:00:00:00:01 actions=output:"l1-h1"
+ cookie=0x0, duration=45.148s, table=0, n_packets=133305, n_bytes=8837510, priority=100,dl_dst=00:00:00:00:00:02 actions=output:"l1-h2"
+ cookie=0x0, duration=45.148s, table=0, n_packets=129784, n_bytes=8589025, priority=100,dl_dst=00:00:00:00:00:03 actions=output:"l1-h3"
+ cookie=0x0, duration=45.148s, table=0, n_packets=105379, n_bytes=6974656, priority=100,dl_dst=00:00:00:00:00:04 actions=output:"l1-h4"
+ cookie=0x0, duration=45.148s, table=0, n_packets=14, n_bytes=3428, priority=10,dl_dst=00:00:00:00:00:05 actions=group:1
+ cookie=0x0, duration=45.148s, table=0, n_packets=16, n_bytes=7222, priority=10,dl_dst=00:00:00:00:00:06 actions=group:1
+ cookie=0x0, duration=45.148s, table=0, n_packets=14, n_bytes=4521, priority=10,dl_dst=00:00:00:00:00:07 actions=group:1
+ cookie=0x0, duration=45.148s, table=0, n_packets=16, n_bytes=5061, priority=10,dl_dst=00:00:00:00:00:08 actions=group:1
+ cookie=0x0, duration=45.148s, table=0, n_packets=1070, n_bytes=79180, priority=20,tcp,tcp_flags=+syn-ack actions=CONTROLLER:128,group:1
+== l1 dump-ports
+OFPST_PORT reply (OF1.3) (xid=0x2): 9 ports
+  port LOCAL: rx pkts=0, bytes=0, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=0, bytes=0, drop=0, errs=0, coll=0
+           duration=45.184s
+  port  "l1-h4": rx pkts=212711, bytes=319652666, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=105389, bytes=6975472, drop=0, errs=0, coll=0
+           duration=45.185s
+  port  "l1-h1": rx pkts=223049, bytes=335682504, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=80537, bytes=5354044, drop=0, errs=0, coll=0
+           duration=45.184s
+  port  "l1-h3": rx pkts=250011, bytes=376442640, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=129794, bytes=8589841, drop=0, errs=0, coll=0
+           duration=45.185s
+  port  "l1-s1": rx pkts=2561, bytes=179194, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=229536, bytes=345276182, drop=0, errs=0, coll=0
+           duration=45.185s
+  port  "l1-h2": rx pkts=242258, bytes=364801966, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=133315, bytes=8838326, drop=0, errs=0, coll=0
+           duration=45.184s
+  port  "l1-s4": rx pkts=81637, bytes=5432694, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=223980, bytes=337036505, drop=0, errs=0, coll=0
+           duration=45.184s
+  port  "l1-s2": rx pkts=129429, bytes=8564781, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=246894, bytes=371782049, drop=0, errs=0, coll=0
+           duration=45.185s
+  port  "l1-s3": rx pkts=235405, bytes=15580744, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=226669, bytes=341018562, drop=0, errs=0, coll=0
+           duration=45.184s
+== l2 dump-group-stats
+OFPST_GROUP reply (OF1.3) (xid=0x6):
+ group_id=1,duration=45.213s,ref_count=5,packet_count=448996,byte_count=29754509,bucket0:packet_count=2552,byte_count=178468,bucket1:packet_count=129420,byte_count=8564055,bucket2:packet_count=235396,byte_count=15580018,bucket3:packet_count=81628,byte_count=5431968
+== l2 dump-flows
+ cookie=0x0, duration=45.227s, table=0, n_packets=80528, n_bytes=5353318, priority=10,dl_dst=00:00:00:00:00:01 actions=group:1
+ cookie=0x0, duration=45.227s, table=0, n_packets=133305, n_bytes=8837510, priority=10,dl_dst=00:00:00:00:00:02 actions=group:1
+ cookie=0x0, duration=45.227s, table=0, n_packets=129784, n_bytes=8589025, priority=10,dl_dst=00:00:00:00:00:03 actions=group:1
+ cookie=0x0, duration=45.227s, table=0, n_packets=105379, n_bytes=6974656, priority=10,dl_dst=00:00:00:00:00:04 actions=group:1
+ cookie=0x0, duration=45.227s, table=0, n_packets=223649, n_bytes=336658779, priority=100,dl_dst=00:00:00:00:00:05 actions=output:"l2-h5"
+ cookie=0x0, duration=45.227s, table=0, n_packets=241570, n_bytes=363751466, priority=100,dl_dst=00:00:00:00:00:06 actions=output:"l2-h6"
+ cookie=0x0, duration=45.227s, table=0, n_packets=249964, n_bytes=376247854, priority=100,dl_dst=00:00:00:00:00:07 actions=output:"l2-h7"
+ cookie=0x0, duration=45.227s, table=0, n_packets=211844, n_bytes=318451559, priority=100,dl_dst=00:00:00:00:00:08 actions=output:"l2-h8"
+ cookie=0x0, duration=45.227s, table=0, n_packets=0, n_bytes=0, priority=20,tcp,tcp_flags=+syn-ack actions=CONTROLLER:128,group:1
+== l2 dump-ports
+OFPST_PORT reply (OF1.3) (xid=0x2): 9 ports
+  port LOCAL: rx pkts=0, bytes=0, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=0, bytes=0, drop=0, errs=0, coll=0
+           duration=45.247s
+  port  "l2-h8": rx pkts=104716, bytes=6924619, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=211854, bytes=318452375, drop=0, errs=0, coll=0
+           duration=45.247s
+  port  "l2-h5": rx pkts=81460, bytes=5419329, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=223659, bytes=336659595, drop=0, errs=0, coll=0
+           duration=45.248s
+  port  "l2-h6": rx pkts=133092, bytes=8823342, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=241580, bytes=363752282, drop=0, errs=0, coll=0
+           duration=45.248s
+  port  "l2-s1": rx pkts=229532, bytes=345275998, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=2561, bytes=179194, drop=0, errs=0, coll=0
+           duration=45.248s
+  port  "l2-h7": rx pkts=129756, bytes=8589803, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=249860, bytes=376087518, drop=0, errs=0, coll=0
+           duration=45.248s
+  port  "l2-s4": rx pkts=223976, bytes=337036321, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=81637, bytes=5432694, drop=0, errs=0, coll=0
+           duration=45.248s
+  port  "l2-s2": rx pkts=246890, bytes=371781865, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=129429, bytes=8564781, drop=0, errs=0, coll=0
+           duration=45.248s
+  port  "l2-s3": rx pkts=226665, bytes=341018378, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=235405, bytes=15580744, drop=0, errs=0, coll=0
+           duration=45.248s
+== s1 dump-flows
+ cookie=0xc402, duration=36.164s, table=0, n_packets=0, n_bytes=0, priority=150,tcp,nw_src=10.0.0.2,nw_dst=10.0.0.6,tp_src=40607,tp_dst=5202 actions=output:"s1-l2"
+ cookie=0xc402, duration=35.164s, table=0, n_packets=0, n_bytes=0, priority=150,tcp,nw_src=10.0.0.4,nw_dst=10.0.0.8,tp_src=40134,tp_dst=5204 actions=output:"s1-l2"
+ cookie=0xc402, duration=35.164s, table=0, n_packets=0, n_bytes=0, priority=150,tcp,nw_src=10.0.0.1,nw_dst=10.0.0.5,tp_src=40244,tp_dst=5201 actions=output:"s1-l2"
+ cookie=0xc402, duration=35.164s, table=0, n_packets=226445, n_bytes=342837730, priority=150,tcp,nw_src=10.0.0.3,nw_dst=10.0.0.7,tp_src=40558,tp_dst=5203 actions=output:"s1-l2"
+ cookie=0xc402, duration=28.154s, table=0, n_packets=0, n_bytes=0, priority=150,tcp,nw_src=10.0.0.4,nw_dst=10.0.0.5,tp_src=26336,tp_dst=8000 actions=output:"s1-l2"
+ cookie=0x0, duration=45.254s, table=0, n_packets=546, n_bytes=38370, priority=100,dl_dst=00:00:00:00:00:01 actions=output:"s1-l1"
+ cookie=0x0, duration=45.254s, table=0, n_packets=836, n_bytes=58636, priority=100,dl_dst=00:00:00:00:00:02 actions=output:"s1-l1"
+ cookie=0x0, duration=45.254s, table=0, n_packets=596, n_bytes=41814, priority=100,dl_dst=00:00:00:00:00:03 actions=output:"s1-l1"
+ cookie=0x0, duration=45.254s, table=0, n_packets=574, n_bytes=39648, priority=100,dl_dst=00:00:00:00:00:04 actions=output:"s1-l1"
+ cookie=0x0, duration=45.254s, table=0, n_packets=579, n_bytes=426532, priority=100,dl_dst=00:00:00:00:00:05 actions=output:"s1-l2"
+ cookie=0x0, duration=45.254s, table=0, n_packets=633, n_bytes=474279, priority=100,dl_dst=00:00:00:00:00:06 actions=output:"s1-l2"
+ cookie=0x0, duration=45.254s, table=0, n_packets=972, n_bytes=818348, priority=100,dl_dst=00:00:00:00:00:07 actions=output:"s1-l2"
+ cookie=0x0, duration=45.254s, table=0, n_packets=894, n_bytes=718383, priority=100,dl_dst=00:00:00:00:00:08 actions=output:"s1-l2"
+== s1 dump-ports
+OFPST_PORT reply (OF1.3) (xid=0x2): 3 ports
+  port LOCAL: rx pkts=0, bytes=0, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=0, bytes=0, drop=0, errs=0, coll=0
+           duration=45.273s
+  port  "s1-l1": rx pkts=229536, bytes=345276182, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=2561, bytes=179194, drop=0, errs=0, coll=0
+           duration=45.273s
+  port  "s1-l2": rx pkts=2561, bytes=179194, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=229532, bytes=345275998, drop=0, errs=0, coll=0
+           duration=45.273s
+== s2 dump-flows
+ cookie=0xc402, duration=36.193s, table=0, n_packets=223778, n_bytes=338799892, priority=150,tcp,nw_src=10.0.0.2,nw_dst=10.0.0.6,tp_src=40607,tp_dst=5202 actions=output:"s2-l2"
+ cookie=0xc402, duration=35.193s, table=0, n_packets=0, n_bytes=0, priority=150,tcp,nw_src=10.0.0.4,nw_dst=10.0.0.8,tp_src=40134,tp_dst=5204 actions=output:"s2-l2"
+ cookie=0xc402, duration=35.193s, table=0, n_packets=0, n_bytes=0, priority=150,tcp,nw_src=10.0.0.1,nw_dst=10.0.0.5,tp_src=40244,tp_dst=5201 actions=output:"s2-l2"
+ cookie=0xc402, duration=35.193s, table=0, n_packets=8556, n_bytes=12953784, priority=150,tcp,nw_src=10.0.0.3,nw_dst=10.0.0.7,tp_src=40558,tp_dst=5203 actions=output:"s2-l2"
+ cookie=0xc402, duration=28.183s, table=0, n_packets=0, n_bytes=0, priority=150,tcp,nw_src=10.0.0.4,nw_dst=10.0.0.5,tp_src=26336,tp_dst=8000 actions=output:"s2-l2"
+ cookie=0x0, duration=45.273s, table=0, n_packets=501, n_bytes=35347, priority=100,dl_dst=00:00:00:00:00:01 actions=output:"s2-l1"
+ cookie=0x0, duration=45.273s, table=0, n_packets=488, n_bytes=33588, priority=100,dl_dst=00:00:00:00:00:02 actions=output:"s2-l1"
+ cookie=0x0, duration=45.273s, table=0, n_packets=127784, n_bytes=8449916, priority=100,dl_dst=00:00:00:00:00:03 actions=output:"s2-l1"
+ cookie=0x0, duration=45.273s, table=0, n_packets=647, n_bytes=45204, priority=100,dl_dst=00:00:00:00:00:04 actions=output:"s2-l1"
+ cookie=0x0, duration=45.273s, table=0, n_packets=714, n_bytes=603094, priority=100,dl_dst=00:00:00:00:00:05 actions=output:"s2-l2"
+ cookie=0x0, duration=45.273s, table=0, n_packets=586, n_bytes=421460, priority=100,dl_dst=00:00:00:00:00:06 actions=output:"s2-l2"
+ cookie=0x0, duration=45.273s, table=0, n_packets=12261, n_bytes=18054140, priority=100,dl_dst=00:00:00:00:00:07 actions=output:"s2-l2"
+ cookie=0x0, duration=45.273s, table=0, n_packets=986, n_bytes=948769, priority=100,dl_dst=00:00:00:00:00:08 actions=output:"s2-l2"
+== s2 dump-ports
+OFPST_PORT reply (OF1.3) (xid=0x2): 3 ports
+  port LOCAL: rx pkts=0, bytes=0, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=0, bytes=0, drop=0, errs=0, coll=0
+           duration=45.292s
+  port  "s2-l1": rx pkts=246894, bytes=371782049, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=129429, bytes=8564781, drop=0, errs=0, coll=0
+           duration=45.293s
+  port  "s2-l2": rx pkts=129429, bytes=8564781, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=246890, bytes=371781865, drop=0, errs=0, coll=0
+           duration=45.293s
+== s3 dump-flows
+ cookie=0xc402, duration=36.222s, table=0, n_packets=14453, n_bytes=21881842, priority=150,tcp,nw_src=10.0.0.2,nw_dst=10.0.0.6,tp_src=40607,tp_dst=5202 actions=output:"s3-l2"
+ cookie=0xc402, duration=35.222s, table=0, n_packets=204880, n_bytes=310186880, priority=150,tcp,nw_src=10.0.0.4,nw_dst=10.0.0.8,tp_src=40134,tp_dst=5204 actions=output:"s3-l2"
+ cookie=0xc402, duration=35.222s, table=0, n_packets=0, n_bytes=0, priority=150,tcp,nw_src=10.0.0.1,nw_dst=10.0.0.5,tp_src=40244,tp_dst=5201 actions=output:"s3-l2"
+ cookie=0xc402, duration=35.222s, table=0, n_packets=0, n_bytes=0, priority=150,tcp,nw_src=10.0.0.3,nw_dst=10.0.0.7,tp_src=40558,tp_dst=5203 actions=output:"s3-l2"
+ cookie=0xc402, duration=28.212s, table=0, n_packets=0, n_bytes=0, priority=150,tcp,nw_src=10.0.0.4,nw_dst=10.0.0.5,tp_src=26336,tp_dst=8000 actions=output:"s3-l2"
+ cookie=0x0, duration=45.283s, table=0, n_packets=527, n_bytes=37159, priority=100,dl_dst=00:00:00:00:00:01 actions=output:"s3-l1"
+ cookie=0x0, duration=45.283s, table=0, n_packets=131325, n_bytes=8700312, priority=100,dl_dst=00:00:00:00:00:02 actions=output:"s3-l1"
+ cookie=0x0, duration=45.283s, table=0, n_packets=695, n_bytes=48255, priority=100,dl_dst=00:00:00:00:00:03 actions=output:"s3-l1"
+ cookie=0x0, duration=45.283s, table=0, n_packets=102849, n_bytes=6794292, priority=100,dl_dst=00:00:00:00:00:04 actions=output:"s3-l1"
+ cookie=0x0, duration=45.283s, table=0, n_packets=889, n_bytes=858205, priority=100,dl_dst=00:00:00:00:00:05 actions=output:"s3-l2"
+ cookie=0x0, duration=45.283s, table=0, n_packets=1372, n_bytes=1521663, priority=100,dl_dst=00:00:00:00:00:06 actions=output:"s3-l2"
+ cookie=0x0, duration=45.283s, table=0, n_packets=664, n_bytes=478696, priority=100,dl_dst=00:00:00:00:00:07 actions=output:"s3-l2"
+ cookie=0x0, duration=45.283s, table=0, n_packets=4398, n_bytes=6090366, priority=100,dl_dst=00:00:00:00:00:08 actions=output:"s3-l2"
+== s3 dump-ports
+OFPST_PORT reply (OF1.3) (xid=0x2): 3 ports
+  port LOCAL: rx pkts=0, bytes=0, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=0, bytes=0, drop=0, errs=0, coll=0
+           duration=45.312s
+  port  "s3-l1": rx pkts=226669, bytes=341018562, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=235405, bytes=15580744, drop=0, errs=0, coll=0
+           duration=45.312s
+  port  "s3-l2": rx pkts=235405, bytes=15580744, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=226665, bytes=341018378, drop=0, errs=0, coll=0
+           duration=45.312s
+== s4 dump-flows
+ cookie=0xc402, duration=36.251s, table=0, n_packets=0, n_bytes=0, priority=150,tcp,nw_src=10.0.0.2,nw_dst=10.0.0.6,tp_src=40607,tp_dst=5202 actions=output:"s4-l2"
+ cookie=0xc402, duration=35.250s, table=0, n_packets=0, n_bytes=0, priority=150,tcp,nw_src=10.0.0.4,nw_dst=10.0.0.8,tp_src=40134,tp_dst=5204 actions=output:"s4-l2"
+ cookie=0xc402, duration=35.250s, table=0, n_packets=213645, n_bytes=323457082, priority=150,tcp,nw_src=10.0.0.1,nw_dst=10.0.0.5,tp_src=40244,tp_dst=5201 actions=output:"s4-l2"
+ cookie=0xc402, duration=35.250s, table=0, n_packets=0, n_bytes=0, priority=150,tcp,nw_src=10.0.0.3,nw_dst=10.0.0.7,tp_src=40558,tp_dst=5203 actions=output:"s4-l2"
+ cookie=0xc402, duration=28.240s, table=0, n_packets=126, n_bytes=187868, priority=150,tcp,nw_src=10.0.0.4,nw_dst=10.0.0.5,tp_src=26336,tp_dst=8000 actions=output:"s4-l2"
+ cookie=0x0, duration=45.301s, table=0, n_packets=78954, n_bytes=5242442, priority=100,dl_dst=00:00:00:00:00:01 actions=output:"s4-l1"
+ cookie=0x0, duration=45.301s, table=0, n_packets=656, n_bytes=44974, priority=100,dl_dst=00:00:00:00:00:02 actions=output:"s4-l1"
+ cookie=0x0, duration=45.301s, table=0, n_packets=709, n_bytes=49040, priority=100,dl_dst=00:00:00:00:00:03 actions=output:"s4-l1"
+ cookie=0x0, duration=45.301s, table=0, n_packets=1309, n_bytes=95512, priority=100,dl_dst=00:00:00:00:00:04 actions=output:"s4-l1"
+ cookie=0x0, duration=45.301s, table=0, n_packets=7696, n_bytes=11125998, priority=100,dl_dst=00:00:00:00:00:05 actions=output:"s4-l2"
+ cookie=0x0, duration=45.301s, table=0, n_packets=748, n_bytes=652330, priority=100,dl_dst=00:00:00:00:00:06 actions=output:"s4-l2"
+ cookie=0x0, duration=45.301s, table=0, n_packets=1066, n_bytes=1105156, priority=100,dl_dst=00:00:00:00:00:07 actions=output:"s4-l2"
+ cookie=0x0, duration=45.301s, table=0, n_packets=686, n_bytes=507161, priority=100,dl_dst=00:00:00:00:00:08 actions=output:"s4-l2"
+== s4 dump-ports
+OFPST_PORT reply (OF1.3) (xid=0x2): 3 ports
+  port LOCAL: rx pkts=0, bytes=0, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=0, bytes=0, drop=0, errs=0, coll=0
+           duration=45.322s
+  port  "s4-l1": rx pkts=223980, bytes=337036505, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=81637, bytes=5432694, drop=0, errs=0, coll=0
+           duration=45.323s
+  port  "s4-l2": rx pkts=81637, bytes=5432694, drop=0, errs=0, frame=0, over=0, crc=0
+           tx pkts=223976, bytes=337036321, drop=0, errs=0, coll=0
+           duration=45.323s

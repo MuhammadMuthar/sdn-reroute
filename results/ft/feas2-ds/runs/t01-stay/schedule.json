@@ -1,0 +1,231 @@
+{
+ "scenario": "ftdamage",
+ "condition": "stay",
+ "seed": 899001,
+ "topo": "fattree",
+ "duration": 60,
+ "warmup": 5.0,
+ "round_bytes": 12500000,
+ "gap": 0.3,
+ "ring": [
+  {
+   "id": "R1",
+   "src": "h1",
+   "dst": "h15",
+   "src_ip": "10.0.0.1",
+   "dst_ip": "10.0.0.15",
+   "src_edge": 1,
+   "dst_edge": 8,
+   "sport": 40953,
+   "dport": 6001
+  },
+  {
+   "id": "R2",
+   "src": "h15",
+   "dst": "h9",
+   "src_ip": "10.0.0.15",
+   "dst_ip": "10.0.0.9",
+   "src_edge": 8,
+   "dst_edge": 5,
+   "sport": 40069,
+   "dport": 6002
+  },
+  {
+   "id": "R3",
+   "src": "h9",
+   "dst": "h7",
+   "src_ip": "10.0.0.9",
+   "dst_ip": "10.0.0.7",
+   "src_edge": 5,
+   "dst_edge": 4,
+   "sport": 40514,
+   "dport": 6003
+  },
+  {
+   "id": "R4",
+   "src": "h7",
+   "dst": "h11",
+   "src_ip": "10.0.0.7",
+   "dst_ip": "10.0.0.11",
+   "src_edge": 4,
+   "dst_edge": 6,
+   "sport": 40435,
+   "dport": 6004
+  },
+  {
+   "id": "R5",
+   "src": "h11",
+   "dst": "h3",
+   "src_ip": "10.0.0.11",
+   "dst_ip": "10.0.0.3",
+   "src_edge": 6,
+   "dst_edge": 2,
+   "sport": 40339,
+   "dport": 6005
+  },
+  {
+   "id": "R6",
+   "src": "h3",
+   "dst": "h5",
+   "src_ip": "10.0.0.3",
+   "dst_ip": "10.0.0.5",
+   "src_edge": 2,
+   "dst_edge": 3,
+   "sport": 40961,
+   "dport": 6006
+  },
+  {
+   "id": "R7",
+   "src": "h5",
+   "dst": "h13",
+   "src_ip": "10.0.0.5",
+   "dst_ip": "10.0.0.13",
+   "src_edge": 3,
+   "dst_edge": 7,
+   "sport": 40763,
+   "dport": 6007
+  },
+  {
+   "id": "R8",
+   "src": "h13",
+   "dst": "h1",
+   "src_ip": "10.0.0.13",
+   "dst_ip": "10.0.0.1",
+   "src_edge": 7,
+   "dst_edge": 1,
+   "sport": 40154,
+   "dport": 6008
+  }
+ ],
+ "elephants": [
+  {
+   "id": "B1",
+   "src": "h4",
+   "dst": "h8",
+   "src_ip": "10.0.0.4",
+   "dst_ip": "10.0.0.8",
+   "src_edge": 2,
+   "dst_edge": 4,
+   "sport": 40176,
+   "dport": 5201,
+   "start": 1.054,
+   "duration": 58,
+   "pacing": "40M"
+  },
+  {
+   "id": "B2",
+   "src": "h12",
+   "dst": "h2",
+   "src_ip": "10.0.0.12",
+   "dst_ip": "10.0.0.2",
+   "src_edge": 6,
+   "dst_edge": 1,
+   "sport": 40906,
+   "dport": 5202,
+   "start": 0.69,
+   "duration": 59,
+   "pacing": "40M"
+  },
+  {
+   "id": "B3",
+   "src": "h8",
+   "dst": "h16",
+   "src_ip": "10.0.0.8",
+   "dst_ip": "10.0.0.16",
+   "src_edge": 4,
+   "dst_edge": 8,
+   "sport": 40109,
+   "dport": 5203,
+   "start": 0.394,
+   "duration": 59,
+   "pacing": "40M"
+  },
+  {
+   "id": "B4",
+   "src": "h16",
+   "dst": "h6",
+   "src_ip": "10.0.0.16",
+   "dst_ip": "10.0.0.6",
+   "src_edge": 8,
+   "dst_edge": 3,
+   "sport": 40398,
+   "dport": 5204,
+   "start": 0.477,
+   "duration": 59,
+   "pacing": "40M"
+  }
+ ],
+ "degrade": null,
+ "pins": [
+  {
+   "flow": "B1",
+   "spine": 4
+  },
+  {
+   "flow": "B2",
+   "spine": 3
+  },
+  {
+   "flow": "B3",
+   "spine": 1
+  },
+  {
+   "flow": "B4",
+   "spine": 2
+  },
+  {
+   "flow": "R1",
+   "spine": 2
+  },
+  {
+   "flow": "R2",
+   "spine": 1
+  },
+  {
+   "flow": "R3",
+   "spine": 2
+  },
+  {
+   "flow": "R4",
+   "spine": 3
+  },
+  {
+   "flow": "R5",
+   "spine": 1
+  },
+  {
+   "flow": "R6",
+   "spine": 3
+  },
+  {
+   "flow": "R7",
+   "spine": 4
+  },
+  {
+   "flow": "R8",
+   "spine": 3
+  }
+ ],
+ "moves": [],
+ "probes": [
+  {
+   "at": 20.059,
+   "flow": "R1",
+   "from_spine": 2,
+   "to": 4,
+   "move": false
+  }
+ ],
+ "spine_delay_ms": [
+  1,
+  1,
+  20,
+  50
+ ],
+ "sysctl": {
+  "net.ipv4.tcp_congestion_control": "cubic",
+  "net.ipv4.tcp_recovery": "1"
+ },
+ "trial": 1,
+ "sha256": "d67529446f6ea9fe493b6b29e4b61658cf60fe9aeceec57af80ac52c817bf557"
+}
