@@ -1,19 +1,17 @@
 # STATUS (rewritten at the end of every session)
 
-Last session: Chunk 7a (damage-regime campaign) on the laptop, 2026-11-13/14,
-branch claude/chunk7-regime (from claude/stage2-milestone-report, not merged).
-Finish line met: results/regime/summary/regime_cells.md (+ .csv) and
-figures/regime_damage.png give, for 64 cells (16 settings x 4 move types, 5
-matched pairs each) and the repeated-move runs, the goodput one reroute costs
-the destination path, with 95 % CIs and the pre-registered verdict.
+Last session: Chunk 7b (five-controller comparison with a 1/1/20/50 ms
+spine-delay gap) on the laptop; campaign run 2026-11-15 on boot a4dff7ba,
+analysed and committed 2026-11-30, branch claude/chunk7b-compare.
+Finish line met: results/compare7b/summary/chunk7b_summary.md (+ csv) and
+figures/chunk7b_comparison.png; 100 of 100 runs ok, no exclusions.
 
-Headline: reordering from a reroute costs nothing measurable in any condition
-tried (10 and 100 Mbit/s, cubic and bbr, RACK on and off, 1-10 or 1-50 ms
-paths, moves every 0.5 s). The only damage is a fast -> slow move onto an
-EMPTY path with a large RTT gap (1 -> 50 ms one-way): 19-77 % of the link
-over 10 s, in all 8 such cells, because the window (cubic) or the RTT
-estimate (bbr) is sized for the old path. Onto a loaded path the same move
-costs the path nothing (the share shifts).
+Headline: in the regime where Chunk 7a measured real reroute damage, the
+cost-aware controllers (formula and ML) do NOT beat Hedera-style on elephant
+goodput: every paired contrast's CI includes 0 in both workloads. They do
+make fewer moves (W1: 10.4 and 8.2 vs 15.4 per run) and fewer moves onto an
+empty long path, but a plain cooldown cuts moves further (5.4) with the same
+goodput. All four rerouting controllers beat ECMP (P1 supported).
 
 ## What works
 
@@ -26,54 +24,46 @@ costs the path nothing (the share shifts).
   `analysis/regime.py` (cells, verdicts, repeated moves, feasibility, figure).
 - BBR needs `sudo modprobe tcp_bbr` once per boot (it was loaded on boot
   a4dff7ba).
-- Tests: `.venv/bin/python -m unittest discover -s tests -t .` (34 pass).
+- Chunk 7b: controllers read link rate and spine delays from the runner;
+  cost features delay_ratio_qp, window_ratio_q, q_empty, formula term `ramp`;
+  workload longpath_stagger; `scripts/chunk7b_campaign.sh dataset|models|w1|w2`;
+  `analysis/chunk7b.py`.
+- Tests: `.venv/bin/python -m unittest discover -s tests -t .` (40 pass).
 
-## Key numbers (results/regime/summary/regime_cells.md)
+## Key numbers (results/compare7b/summary/chunk7b_summary.md)
 
-Destination-path total deficit over 10 s after the move, % of link, mean ±
-95 % CI, n = 5:
+100 Mbit/s, delays 1/1/20/50 ms, cubic, RACK on, seeds 1-10, mean ± 95 % CI.
 
-| move | rate | delays | cubic RACK on | cubic RACK off | bbr RACK on | bbr RACK off |
-|---|---|---|---|---|---|---|
-| fast -> slow, empty q | 100 | 1/1/20/50 | **54.9 ± 9.3** | **48.7 ± 23.7** | **77.1 ± 9.6** | **47.6 ± 45.8** |
-| fast -> slow, empty q | 10 | 1/1/20/50 | **25.9 ± 10.8** | **19.3 ± 13.4** | **31.8 ± 29.2** | **33.7 ± 27.5** |
-| fast -> slow, empty q | 100 | 1/1/5/10 | 4.0 ± 5.5 | 1.4 ± 1.4 | 12.3 ± 20.5 | 10.6 ± 24.3 |
-| fast -> slow, empty q | 10 | 1/1/5/10 | 0.05 ± 0.20 | 0.09 ± 0.28 | 1.0 ± 2.1 | 2.2 ± 3.8 |
+| | ECMP | Hedera-style | cooldown-only | cost-aware formula | cost-aware ML |
+|---|---|---|---|---|---|
+| W1 goodput / elephant (Mbit/s) | 54.2 ± 7.7 | 65.1 ± 4.1 | 65.9 ± 4.2 | 64.1 ± 3.8 | 66.2 ± 5.0 |
+| W1 reroutes per run | 0 | 15.4 | 5.4 | 10.4 | 8.2 |
+| W2 goodput / elephant (Mbit/s) | 63.5 ± 8.0 | 87.4 ± 2.7 | 86.6 ± 3.7 | 87.9 ± 2.0 | 87.4 ± 2.5 |
+| W2 reroutes per run | 0 | 1.8 | 1.9 | 1.5 | 1.8 |
 
-Bold = damage by the pre-registered rule (CI above 0 and >= 1 % of the link).
-All other 56 cells (slow -> fast, and any move onto a loaded path) have no
-damage; one has a CI above zero below the floor (100 bbr RACK on D1 fast ->
-slow loaded, +0.71 ± 0.51 %). Slow -> fast moves reorder heavily (up to 325
-reorderings and 555 retransmissions in 2 s, cell means) without any goodput loss.
-Repeated moves s1 <-> s4 (D1, cubic, RACK on), E1's goodput share of the
-no-move run: 100 Mbit/s 0.9961 ± 0.0058 (every 0.5 s), 0.9962 ± 0.0059 (2 s);
-10 Mbit/s 0.9924 ± 0.0093, 0.9994 ± 0.0008: no damage.
+Paired vs Hedera-style, goodput mean (Mbit/s): W1 formula -1.07 [-2.81,
+0.68], ML +1.07 [-1.58, 3.73], cooldown +0.77 [-0.93, 2.46]; W2 formula +0.50
+[-0.96, 1.96], ML +0.02 [-1.27, 1.30], cooldown -0.78 [-2.39, 0.82].
+Damage bytes were not measured live (no matched replays); predicted damage of
+executed moves (cost-aware only) 16-21 MB per run in W1, 4-5 MB in W2.
 
-Damaged cells cross-checked against iperf3's own receiver reports (agree
-within 0.6 Mbit/s per trial); not independently recomputed by a separate
-agent. Expectations that failed: RACK off did not create damage, bbr is not
-less damaged than cubic, and repeated moves cost < 1 %.
-
-Earlier: Chunk 5 (10 Mbit/s, varied reroutes) W10 total -0.010 ± 0.012
-Mbit/s; Chunk 6: no damage model beats the mean, both cost-aware controllers
-match Hedera-style (+2.5 Mbit/s over ECMP).
+Earlier: Chunk 7a found damage only for fast -> slow moves onto an EMPTY path
+with a 1 -> 50 ms gap (19-77 % of the link over 10 s); Chunk 6: no damage
+model beats the mean, cost-aware matches Hedera-style at 10 Mbit/s.
 
 ## Next
 
-Chunk 7a found a regime with real damage; the comparison was not started
-(as instructed). Recommendation: run the cost-aware vs Hedera-style
-comparison with a large RTT asymmetry (the 1/1/20/50 ms set, or a WAN-like
-topology) at 100 Mbit/s, with workloads where the least-loaded path is often
-the long, empty one; add features for the RTT ratio q/p, cwnd (or rate x
-RTT_p) against q's BDP, and whether q is empty. Then the fat-tree and the
-AI-training traffic (Stage 3 plan).
+The cost-aware idea has now failed to beat Hedera-style in the one regime
+where reroute damage is real. Options: (a) write this up as the negative
+result it is (damage exists, but is too rare / too small against the gain of
+fixing a collision to change goodput); (b) matched replays of these
+campaigns' reroutes to measure damage per controller (cannot reuse the ECMP
+hash: boot a4dff7ba is gone); (c) move to the fat-tree / AI-training traffic
+(Stage 3 plan).
 
 ## Open questions for Mutahar
 
-1. Is a 1 vs 50 ms path gap an acceptable setting for the comparison? It is
-   WAN-like, not a datacenter fabric; with 1-10 ms gaps there is still no
-   damage to predict.
-2. Merge claude/chunk7-regime (it includes the Stage 2 report branch)?
-   It adds about 3 GB of receiver traces to the repository.
-3. Independent recomputation of the Chunk 7a table by a separate agent
+1. Independent recomputation of the Chunk 7b tables by a separate agent
    (the project's usual check) before the numbers go into a report?
+2. Which of the next steps above (write-up, damage replays, Stage 3)?
+3. Merge claude/chunk7b-compare (and claude/chunk7-regime, ~3 GB of traces)?

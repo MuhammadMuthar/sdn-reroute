@@ -1735,3 +1735,42 @@ contrasts paired by seed (t CI on the differences).
   Models saved to models/chunk7b/.
 - NOT RUN YET: the five-controller campaign (scripts/chunk7b_campaign.sh w1,
   then w2, ~1.5 h + 1.2 h) and analysis/chunk7b.py. Stopped at the usage limit.
+
+### Five-controller comparison (campaign 2026-11-15 13:13-15:37 UTC; analysis 2026-11-30)
+- scripts/chunk7b_campaign.sh w1 (13:13-14:40 UTC) then w2 (14:40-15:37 UTC):
+  100 of 100 runs ok, no errors, every elephant finished, no exclusions.
+  The results were left uncommitted on the laptop (session ended at the usage
+  limit); found and analysed on 2026-11-30 without re-running anything.
+- Boot caveat: all 100 runs carry boot_id a4dff7ba (the Chunk 7a boot), so
+  ECMP's dp_hash seed is the same for all five controllers in both
+  workloads. The analysis was run on a later boot (2026-11-30); it reads
+  only files, so the boot does not matter for it. Any future replay of
+  these ECMP runs cannot reproduce their hashing (that boot is gone).
+- `.venv/bin/python analysis/chunk7b.py --camp results/compare7b/w1-longpath_stagger
+  --camp results/compare7b/w2-ecmp_mixed --out results/compare7b/summary
+  --fig figures/chunk7b_comparison.png` -> summary/chunk7b_summary.md (+ csv).
+- Elephant goodput mean, Mbit/s (mean ± 95 % CI over 10 runs), W1 / W2:
+  ECMP 54.2 ± 7.7 / 63.5 ± 8.0; Hedera-style 65.1 ± 4.1 / 87.4 ± 2.7;
+  cooldown 65.9 ± 4.2 / 86.6 ± 3.7; formula 64.1 ± 3.8 / 87.9 ± 2.0;
+  ML 66.2 ± 5.0 / 87.4 ± 2.5.
+- P1 supported: Hedera-style minus ECMP +10.9 [4.25, 17.6] (W1), +23.9
+  [16.5, 31.2] (W2).
+- P3 (no direction): every cost-aware minus Hedera-style goodput contrast
+  (mean, worst, total bytes) has a CI that includes 0, both workloads.
+  W1 mean: formula -1.07 [-2.81, 0.68], ML +1.07 [-1.58, 3.73]; worst
+  elephant formula -5.46 [-11.5, 0.55], ML -3.2 [-12.5, 6.1].
+- P2: W1 supported for empty-s3/s4 moves (formula -2.1 [-3.0, -1.2], ML -2.4
+  [-3.8, -1.0]) and s3 moves; s4 moves supported for ML only (formula -1.6
+  [-3.33, 0.13]). W2 not supported (Hedera-style makes < 1 such move per run,
+  so there is nothing to hold back).
+- The cost-aware controllers cut W1 reroutes (per run: Hedera-style 15.4,
+  formula 10.4, ML 8.2, cooldown-only 5.4) and retransmissions, but
+  cooldown-only cuts more of both and has the same goodput: the cost rule
+  adds no measurable benefit over a plain cooldown here.
+- Damage bytes: not measured in live runs (no matched replays; LOG.md said
+  "only if time allows"). Predicted damage of the executed moves (cost_bytes
+  in the policy log, cost-aware only), MB per run: W1 formula 21.4, ML 16.5;
+  W2 formula 4.8, ML 4.1. Hedera-style logs no prediction.
+- Check: the goodput-mean and reroute contrasts vs Hedera-style recomputed
+  with separate code from chunk7b_runs.csv (pandas + scipy t): identical.
+  Not yet independently recomputed from raw files by a separate agent.
