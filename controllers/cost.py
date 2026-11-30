@@ -150,6 +150,11 @@ class FormulaCost(DamageEstimator):
     """
     name = "formula"
     TERMS = ["const", "gap_x_rate", "rate", "load_q_x_n", "bif", "ramp"]
+    # Chunk 8 (LOG.md 2026-11-30): the round-time cost label C = gain_bytes +
+    # Delta x link contains the controller's own gain estimate, so its fit may
+    # use it as one more term (analysis/damage_model.py --formula-gain). Files
+    # without a "gain" coefficient predict exactly as before.
+    EXTRA_TERMS = ["gain"]
 
     def __init__(self, coef=None, path=None):
         if path:
@@ -157,7 +162,7 @@ class FormulaCost(DamageEstimator):
                 saved = json.load(fh)
             coef = saved["coef"]
             self.fit_info = saved.get("fit", {})
-        self.coef = dict.fromkeys(self.TERMS, 0.0)
+        self.coef = dict.fromkeys(self.TERMS + self.EXTRA_TERMS, 0.0)
         if coef:
             self.coef.update(coef)
 
@@ -165,7 +170,9 @@ class FormulaCost(DamageEstimator):
     def terms(feat):
         d = derive(feat)
         r = float(feat["rate_mbps"])
-        return dict(const=1.0,
+        link = link_of(feat)
+        g = min(max(float(feat["gain_mbps"]), 0.0), max(link - r, 0.0))
+        return dict(const=1.0, gain=mbps_to_bytes(g),
                     gap_x_rate=max(d["delay_gap_ms"], 0.0) * r,
                     rate=r,
                     load_q_x_n=float(feat["U_q"]) * float(feat["elephants_on_q"]),
@@ -175,7 +182,7 @@ class FormulaCost(DamageEstimator):
 
     def predict(self, feat):
         t = self.terms(feat)
-        return max(0.0, sum(self.coef[k] * t[k] for k in self.TERMS))
+        return max(0.0, sum(self.coef[k] * t[k] for k in self.TERMS + self.EXTRA_TERMS))
 
     def describe(self):
         return dict(name=self.name, coef=self.coef)
@@ -183,7 +190,9 @@ class FormulaCost(DamageEstimator):
     def save(self, path, fit=None):
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         with open(path, "w") as fh:
-            json.dump(dict(coef=self.coef, terms=self.TERMS, fit=fit or {}), fh, indent=1)
+            json.dump(dict(coef=self.coef, terms=[k for k in self.TERMS + self.EXTRA_TERMS
+                                                  if k in self.TERMS or self.coef[k]],
+                           fit=fit or {}), fh, indent=1)
 
 
 class ModelCost(DamageEstimator):

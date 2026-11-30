@@ -99,11 +99,14 @@ def make(name):
     raise ValueError(name)
 
 
+FORMULA_TERMS = list(cost.FormulaCost.TERMS)      # + "gain" with --formula-gain (Chunk 8)
+
+
 def fit_formula(recs, y):
     """Least-squares coefficients of cost.FormulaCost's pre-registered terms."""
-    a = np.array([[cost.FormulaCost.terms(f)[k] for k in cost.FormulaCost.TERMS] for f in recs])
+    a = np.array([[cost.FormulaCost.terms(f)[k] for k in FORMULA_TERMS] for f in recs])
     coef, *_ = np.linalg.lstsq(a, np.asarray(y, float), rcond=None)
-    return cost.FormulaCost(coef=dict(zip(cost.FormulaCost.TERMS, map(float, coef))))
+    return cost.FormulaCost(coef=dict(zip(FORMULA_TERMS, map(float, coef))))
 
 
 def fit(name, df, y):
@@ -253,6 +256,7 @@ def write_summary(path, summ, times, info, synthetic_n):
 
 
 def main(argv=None):
+    global TARGET, TERMS
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--data", help="dataset.csv from analysis/damage_dataset.py")
     ap.add_argument("--synthetic", type=int, default=0, help="use N generated rows instead")
@@ -262,7 +266,16 @@ def main(argv=None):
                     "<out>/models with --synthetic)")
     ap.add_argument("--group", default="group", help="dataset column for held-out groups")
     ap.add_argument("--fig", action="store_true", help="write <out>/damage_model.png")
+    ap.add_argument("--target", default="dest_total_deficit_W10",
+                    help="label column (Chunk 8: cost_round_bytes); a non-default target is "
+                    "evaluated alone")
+    ap.add_argument("--formula-gain", action="store_true",
+                    help="fit the formula with the extra term gain_bytes (Chunk 8)")
     a = ap.parse_args(argv)
+    if a.target != "dest_total_deficit_W10":
+        TARGET, TERMS = a.target, [a.target]
+    if a.formula_gain:
+        FORMULA_TERMS.append("gain")
     if bool(a.data) == bool(a.synthetic):
         ap.error("give exactly one of --data and --synthetic")
     os.makedirs(a.out, exist_ok=True)
@@ -278,6 +291,8 @@ def main(argv=None):
         models_dir = a.models or os.path.join(REPO, "models")
     n_all = len(df)
     df = df[(df.replay_ok == 1) & df[TERMS].notna().all(axis=1)].reset_index(drop=True)
+    if len(df) == 0:
+        raise SystemExit("no usable rows")
     print("rows: %d of %d usable" % (len(df), n_all))
     folds, preds, n_groups = evaluate(df, a.group)
     summ = summarise(folds, preds)
