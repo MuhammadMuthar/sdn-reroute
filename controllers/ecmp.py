@@ -40,7 +40,7 @@ class ECMPController(FabricController):
         ofp, parser = dp.ofproto, dp.ofproto_parser
         buckets = [parser.OFPBucket(weight=1, watch_port=ofp.OFPP_ANY,
                                     watch_group=ofp.OFPG_ANY,
-                                    actions=[parser.OFPActionOutput(k)])
+                                    actions=self.path_actions(parser, leaf, k))
                    for k in range(1, self.lay["n_spines"] + 1)]
         dp.send_msg(parser.OFPGroupMod(dp, ofp.OFPGC_ADD, ofp.OFPGT_SELECT, GROUP_ID,
                                        buckets))
