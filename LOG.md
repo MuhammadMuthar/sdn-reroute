@@ -1774,3 +1774,94 @@ contrasts paired by seed (t CI on the differences).
 - Check: the goodput-mean and reroute contrasts vs Hedera-style recomputed
   with separate code from chunk7b_runs.csv (pandas + scipy t): identical.
   Not yet independently recomputed from raw files by a separate agent.
+
+## 2026-11-30 Chunk 8: k=4 fat-tree, AI-training rounds, pre-registration
+
+Mutahar chose (project thread, 2026-11-30) to go ahead with the fat-tree and
+AI-round traffic after Chunk 7b. Branch claude/chunk8-fattree from
+claude/chunk7b-compare (5bbcdb59). Experiments must finish by 2026-12-08.
+Written before any fat-tree code or run exists; nothing below has been seen.
+
+### Setting
+- k=4 fat-tree: 4 pods x (2 edge, 2 aggregation), 4 cores, 2 hosts per edge
+  (16 hosts, 20 switches). Edge and aggregation egress ports: HTB 100 Mbit/s +
+  pfifo 200 packets (as 7b). Core egress ports: netem delay only, core k
+  one-way d_k = 1, 1, 20, 50 ms (the 7b gap, the only regime where 7a measured
+  damage). Host NICs netem 10 us (TSQ fix). cubic, RACK on, offloads off.
+  Rootless (scripts/userns.sh).
+- Paths: an inter-pod flow has 4 paths, one per core k (via aggregation
+  (k+1)//2 of each pod). The ingress edge pushes VLAN k (ECMP select group, one
+  bucket per k, or a per-flow prio-200 pin); aggregation forwards up by VLAN,
+  down by destination MAC; cores by destination MAC; the egress edge pops the
+  tag. A reroute is still one flow-mod on one switch.
+- ARP: no static ARP. Edges send ARP to the controller, which answers from its
+  host table (proxy ARP); no switch has a flood rule, so the loops of the
+  fat-tree carry no broadcast. Checked by an all-pairs ping in feasibility.
+- Path load (Hedera-style view, all controllers): tx rate of every shaped
+  link from port stats, divided by the link's capacity and scaled to the
+  nominal rate; path load = max over the path's shaped links (edge up,
+  aggregation up, destination aggregation down). "Elephants on p" = elephants
+  whose path shares a shaped link with p. Mid-run degrade: the runner tells
+  the controller the link's new capacity (a stand-in for the switch reporting
+  port speed); ECMP ignores it.
+
+### Workload (AI-training rounds)
+- ring8: 8 workers, one per edge (the edge's first host), ring order a seeded
+  permutation in which consecutive workers are in different pods; each worker
+  sends to the next over ONE persistent TCP connection (seeded source port,
+  so ECMP's collisions depend on the seed). Rounds are synchronous: all 8
+  flows start together, each sends B = 12.5 MB (1 s at 100 Mbit/s); the round
+  ends when the last byte of the slowest flow is received; then a compute gap
+  g = 0.3 s; next round. Plus 4 background elephants (iperf3 from the second
+  host of seeded edges to the second host of an edge in another pod, start
+  U[0, 3] s, until the end, paced at 40 Mbit/s with --fq-rate). 60 s per run.
+- W1 = ring8. W2 = ring8 + degrade: at t = 20 s the uplink aggregation(pod 1,
+  1) -> core 1 drops from 100 to 20 Mbit/s for the rest of the run.
+
+### Metric (primary)
+Round completion time = round start to the last byte of the slowest of its 8
+flows (receiver clock; all namespaces share one clock). Per run: mean over
+rounds that start in [5, 55] s and complete; and p99 (nearest rank) of the
+same rounds. Contrasts use the per-run values, paired by seed.
+
+### Comparison
+Five controllers (ecmp, hedera, cooldown, costaware_formula, costaware_ml),
+thresholds as 7b (elephant 10 % of link, 1 s polling, cooldown 5 s and 10 %
+margin), seeds 1-10, block-randomised; all 50 runs of W1 on one boot, then
+all 50 of W2 on one boot (ECMP's hash). Contrasts (t CI on per-seed
+differences): costaware_{formula,ml} - hedera, costaware_{formula,ml} -
+cooldown, hedera - ecmp, cooldown - hedera. Secondary: rounds completed,
+moves, flaps, moves onto cores 3/4, background goodput, retransmissions.
+
+### Damage dataset and models (fat-tree, round-time target)
+- 40 matched trials (80 runs), design seed 88, W1 workload with every flow
+  pinned to a seeded path from the start; at t_move ~ U[15, 25] s the runner
+  moves one ring flow E from p to a seeded q != p (move run) or not (twin).
+  Monitor-only controller (ecmp_mon); just before t_move, in both runs, the
+  runner asks the controller for E's pre-move feature record for p -> q (the
+  same code path as a live decision).
+- Label: Delta = training-time delay of the move: [T_end(r0+K) -
+  T_end(r0-1)] in the move run minus the same in the twin, r0 = round in
+  progress at t_move, K = rounds the twin completes in (t_move, t_move+10].
+  Cost label C = gain_bytes + Delta x 12.5e6 bytes/s, so the UNCHANGED rule
+  "move if gain_bytes > C_hat" means "move if the predicted Delta < 0". Also
+  dest_total_deficit_W10 (bytes of E and the flows sharing a link with q over
+  10 s, twin minus move), for the cross-topology test.
+- Estimators as analysis/damage_model.py (mean, formula, tree, gbr; fixed
+  hyperparameters), the formula with one added term, gain_bytes (needed for
+  C). 10-fold CV within the fat-tree. Deployed: formula and gbr fitted on all
+  fat-tree rows with target C (models/chunk8).
+- Topology split: target dest_total_deficit_W10; train on the 7b leaf-spine
+  dataset, test on the fat-tree, and the reverse; MAE vs the training mean.
+
+### Predictions and the pass/fail rule (stated now)
+- P1: Hedera-style has a lower mean round time than ECMP (CI < 0), W1 and W2.
+- P2: the cost-aware controllers move less than Hedera-style (CI < 0).
+- PASS for the cost-aware idea only if a cost-aware controller's mean round
+  time is lower than BOTH Hedera-style and cooldown-only (CI < 0) in at least
+  one workload and not higher (CI > 0) than either in the other. Otherwise
+  FAIL. The same rule on p99 is reported, not decisive.
+- Model: the fat-tree ML model "works" if its CV MAE on C is below the mean
+  baseline's with non-overlapping fold CIs.
+- Allowed after feasibility, before any campaign (logged): B, g, background
+  rate, run length, warm-up; nothing after the first campaign run.
