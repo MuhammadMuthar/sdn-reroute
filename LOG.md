@@ -1916,3 +1916,85 @@ moves, flaps, moves onto cores 3/4, background goodput, retransmissions.
   key contrasts recomputed with separate code (pandas + scipy t): identical.
   Not yet independently recomputed from the raw receiver files by a separate
   agent.
+
+## 2026-12-05 Chunk 9: net-value model and destination choice, pre-registration
+
+Mutahar's project asked to keep trying to make the main claim hold (an ML-learned
+reroute cost keeps the load-balancing gain while cutting TCP damage, against
+Hedera-style and a plain cooldown) until the experiment cutoff, 2026-12-08.
+Branch claude/chunk9-value from claude/chunk8-fattree. Boot 6fd91ecc. Written
+before any run or code of this chunk. The pre-registered FAILs of Chunks 7b and
+8 stand and are reported whatever happens here.
+
+### What changes, and why (from earlier results)
+- Data: the 7b dataset had 59 usable rows and no estimator beat a constant.
+- Label: earlier labels measured damage against a flow that had been on the
+  destination all along; the decision needs "move now" against "stay".
+- Choice: every controller so far only considered the least-loaded path, so a
+  cost veto on an empty long path left no alternative.
+
+### Training data (leaf-spine, 100 Mbit/s, spine delays 1/1/20/50 ms, cubic, RACK on)
+- A state = a seeded draw: K ~ U{2..7} elephants (own sender and receiver
+  hosts, 8 per leaf), starts U[0, 4] s, the moved flow E1 on a random spine p
+  with n_p ~ {1: 0.5, 2: 0.35, 3: 0.15} others (at most K - 1), the rest uniform
+  over the other three spines; each elephant paced (fq) at 30 or 60 Mbit/s with
+  probability 0.1 each; Poisson mice on with probability 0.5; t_move U[8, 16] s;
+  the run ends 11 s after t_move. All elephants pinned, monitor-only controller.
+- Per state three runs with one seed: S (sham flow-mod to p at t_move) and two
+  moves of E1 to two different random q != p.
+- Label V = (all elephants' bytes acked in the 10 s after the flow-mod, move run
+  minus S) as Mbit/s, from the senders' ss logs (bytes_acked). Positive = the
+  move helped the network. Secondary label: retransmitted segments, move minus S.
+- Two queue sizes, 200 and 50 packets (shallow-buffer regime), 180 states each,
+  design seeds 99 and 98, run in alternating blocks of 20 states. If not done by
+  2026-12-06 20:00 PKT, training starts on the complete states so far.
+- A state is dropped only if one of its runs has an error, an elephant's socket
+  is missing from the logs, or the monitor had not seen E1 on p before the move.
+
+### Models and controllers
+- Features: controller-visible only (controllers/valuefeat.py), the same code
+  offline and live.
+- Estimators: mean; formula (hand-written terms, least squares); gbr
+  (GradientBoostingRegressor, 300 trees, depth 3, lr 0.03, subsample 0.8,
+  min_samples_leaf 5, fixed now). 10-fold CV grouped by state: MAE, and the mean
+  realised V of the action each rule would pick among {stay, q1, q2}.
+- Value controllers (controllers/value.py): Hedera-style monitoring, order and
+  threshold; for each elephant predict V for every other path, take the best q,
+  move if V_hat > theta and the flow's 5 s cooldown has passed. Variants: ML
+  (gbr) and formula. Final models are fitted on all rows.
+
+### Phase A, exploration (development seeds 101-106 only)
+- theta in {0, 5, 10} Mbit/s for the ML and formula controllers, in the four
+  conditions below. theta is chosen per variant (one value for all conditions)
+  as the one with the fewest retransmitted segments among those whose goodput is
+  at least 97 % of Hedera-style's, averaged over conditions; if none qualifies,
+  the one with the highest goodput. Every Phase A number is reported. Any other
+  change made after seeing development runs is logged before Phase B.
+
+### Phase B, confirmation (one campaign, fresh seeds 201-220)
+- Frozen by a commit (code, models, theta) before its first run.
+- Controllers: ecmp, hedera, cooldown, value_formula, value_ml.
+- Conditions: W1 = longpath_stagger, queue 200 (primary, the 7b setting);
+  W2 = ecmp_mixed, queue 200; W3 = longpath_stagger, queue 50; W4 = ecmp_mixed,
+  queue 50. Every controller on every seed, block-randomised, one boot per
+  condition. No seed is dropped except for run errors or unfinished elephants
+  (then excluded from the contrasts involving it, as Chunk 4), all listed.
+- Goodput = elephant goodput, mean of the run's elephants. Damage =
+  retransmitted segments of the elephant sender hosts per run; reroutes per run.
+  Contrasts: paired by seed, 95 % t CI. "Goodput kept" against a reference =
+  lower CI bound of (ML - reference) > -3 % of the reference's mean.
+- A condition PASSES for ML only if all of:
+    (a) vs Hedera-style: goodput kept, AND retransmissions CI < 0, AND
+        reroutes CI < 0;
+    (b) vs ECMP: goodput CI > 0;
+    (c) vs cooldown-only, one of: goodput CI > 0 with the upper CI bound of the
+        retransmission difference < +10 % of cooldown's mean; or retransmission
+        CI < 0 with goodput kept.
+- Overall PASS only if at least 2 of the 4 conditions pass, one of them W1, and
+  in no condition is ML's goodput significantly below -3 % of Hedera-style's
+  (whole CI below). Otherwise FAIL. The same table is reported for the formula
+  variant, and ML minus formula is reported (not part of the rule).
+- Secondary, if time allows: damage bytes from matched replays of a seeded random
+  sample of up to 40 moves per controller in W1, mice FCT, flaps.
+- This is one confirmation. Anything tried after it is exploratory and labelled
+  so, with the count of conditions tried so far.
