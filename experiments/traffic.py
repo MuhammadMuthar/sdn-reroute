@@ -76,6 +76,18 @@ SCENARIOS = {
                   size=dict(dist="bounded_pareto", alpha=1.2, lo=2000, hi=1000000)),
         pins=[], moves=[], tagged=[], snapshots=[],
     ),
+    # Chunk 9 (LOG.md 2026-12-05): the traffic of one training state;
+    # experiments/value_design.py keeps K of the elephants, pins them, sets
+    # caps, the move and the duration.
+    "value_moves": dict(
+        hosts_per_leaf=8, duration=27,
+        elephants=dict(pairs=[[i, i + 8] for i in range(1, 9)], start_jitter=4.0,
+                       cport_range=[40001, 40999]),
+        mice=dict(srcs=[1, 2, 3, 4], dsts=[9, 10, 11, 12], rate_per_src=10.0,
+                  t_start=2.0, t_end=25.0, sport_range=[20000, 39999],
+                  size=dict(dist="bounded_pareto", alpha=1.2, lo=2000, hi=1000000)),
+        pins=[], moves=[], tagged=[], snapshots=[],
+    ),
     "loaded_move": dict(
         hosts_per_leaf=4, duration=25,
         elephants=dict(pairs=[[1, 5], [2, 6]], ids=["E0", "B"], start_jitter=0.0,

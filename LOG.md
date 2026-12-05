@@ -1998,3 +1998,11 @@ before any run or code of this chunk. The pre-registered FAILs of Chunks 7b and
   sample of up to 40 moves per controller in W1, mice FCT, flaps.
 - This is one confirmation. Anything tried after it is exploratory and labelled
   so, with the count of conditions tried so far.
+
+### Chunk 9 feasibility (2026-12-05, boot 6fd91ecc)
+- results/value/dev-feas (design seed 7, 2 states, 6 runs, not part of the
+  data): all ok, 49-64 s per run; features and V computed for all 4 move arms;
+  V sensible (a capped flow leaving a shared path adds its 30 Mbit/s).
+- results/value/dev-ctl: value_ml and value_formula run live on seed 101 with
+  placeholder (made-up) models, wiring check only, no result.
+- Data campaign: scripts/chunk9_dataset.sh, detached with a sleep inhibitor.

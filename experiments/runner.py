@@ -138,7 +138,8 @@ def run(a):
     # delays from here (at 10 Mbit/s and default delays nothing changes), and
     # the cost-aware apps their model directory
     ctl_env = dict(FABRIC_LINK_MBPS="%g" % a.mbps,
-                   FABRIC_SPINE_DELAYS_MS=",".join("%g" % x for x in meta["spine_delay_ms"]))
+                   FABRIC_SPINE_DELAYS_MS=",".join("%g" % x for x in meta["spine_delay_ms"]),
+                   FABRIC_QUEUE_PKTS=str(a.queue))
     if a.cost_models:
         ctl_env["COST_MODEL_DIR"] = os.path.abspath(a.cost_models)
     meta["controller_env"] = dict(ctl_env)
