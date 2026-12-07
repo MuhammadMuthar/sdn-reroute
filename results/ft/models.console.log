@@ -1,0 +1,47 @@
+# Fat-tree damage dataset (Chunk 8)
+
+40 trials, 40 usable.
+
+- delta_s: -0.070 ± 0.471 s (mean ± 95 % CI, n = 40)
+- cost_round_bytes: 16.763 ± 10.142 MB (mean ± 95 % CI, n = 40)
+- dest_total_deficit_W10: 0.775 ± 3.350 MB (mean ± 95 % CI, n = 40)
+- moved_deficit_W10: -1.079 ± 2.674 MB (mean ± 95 % CI, n = 40)
+- delta_s, fast -> slow (q in 3,4; p in 1,2): 0.429 ± 0.916 s (n = 15)
+- delta_s, slow -> fast: -0.466 ± 0.836 s (n = 14)
+- delta_s, same class: -0.248 ± 0.758 s (n = 11)
+
+rows: 40 of 40 usable
+# Damage model evaluation
+
+Data: results/ftdata/ftdata-2026-11-30/dataset/dataset.csv (sha256 cb76f0a038dcdb10), 40 rows, 40 groups by `group`, split GroupKFold(10). Target cost_round_bytes (bytes over 10 s). MAE in kB (1 kB = 1000 bytes), mean ± 95 % CI over folds. Agreement = share of held-out rows where the rule decides as it would with the measured damage.
+
+| target | estimator | MAE kB | pooled MAE kB | agreement |
+|---|---|---|---|---|
+| cost_round_bytes | mean | 24724.1 ± 8866.8 | 24724.1 | 0.62 ± 0.15 |
+| cost_round_bytes | formula | 13569.5 ± 5790.5 | 13569.5 | 0.60 ± 0.15 |
+| cost_round_bytes | tree | 17436.3 ± 5994.0 | 17436.3 | 0.53 ± 0.18 |
+| cost_round_bytes | gbr | 14401.6 ± 5541.3 | 14401.6 | 0.60 ± 0.19 |
+
+Decision time per flow (cost.decide_move, saved estimators):
+
+- formula: median 0.003 ms, p99 0.004 ms (n = 500)
+- gbr: median 0.177 ms, p99 0.227 ms (n = 500)
+
+estimators: models/chunk8/formula.json, models/chunk8/damage_model.joblib, models/chunk8/damage_tree.joblib
+# Held-out topology test (Chunk 8)
+
+Target dest_total_deficit_W10. MAE in kB on the test topology, [95 % bootstrap CI over test rows].
+
+| train | test | estimator | n train | n test | MAE kB |
+|---|---|---|---|---|---|
+| leafspine | fattree | mean | 59 | 40 | 7510 [5495, 9899] |
+| leafspine | fattree | formula | 59 | 40 | 7701 [5811, 9968] |
+| leafspine | fattree | tree | 59 | 40 | 8249 [5788, 11254] |
+| leafspine | fattree | gbr | 59 | 40 | 7074 [5139, 9439] |
+| (test's own mean) | fattree | oracle mean | 40 | 40 | 7374 [5376, 9818] |
+| fattree | leafspine | mean | 40 | 59 | 2243 [1056, 3931] |
+| fattree | leafspine | formula | 40 | 59 | 4852 [3591, 6339] |
+| fattree | leafspine | tree | 40 | 59 | 7021 [4931, 9352] |
+| fattree | leafspine | gbr | 40 | 59 | 4592 [2890, 6629] |
+| (test's own mean) | leafspine | oracle mean | 59 | 59 | 2749 [1614, 4368] |
+

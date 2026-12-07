@@ -69,6 +69,7 @@ from os_ken.lib.packet import ipv4, packet, tcp
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from controllers.ecmp import GROUP_ID, ECMPController  # noqa: E402
 from controllers.fabric import PRIO_PIN  # noqa: E402
+from topologies import ftlayout  # noqa: E402
 from topologies.layout import DEFAULT_SPINE_DELAY_MS  # noqa: E402
 
 PRIO_SYN, PRIO_COUNT = 20, 150
@@ -106,9 +107,23 @@ class HederaController(ECMPController):
     MARGIN_MBPS = 1.0         # "cooldown" only: hysteresis, 10 % of the link rate
     COUNT_IDLE_S = 5          # idle timeout of the per-flow leaf counting rules
     LOG_MIN_MBPS = 0.5        # flows logged in each round's record
+    delay_ms = tuple(DEFAULT_SPINE_DELAY_MS)   # configured one-way delays; env overrides
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Chunk 7b: the runner tells the controller the link rate and the
+        # configured spine delays (not measured). The thresholds stay the same
+        # share of the link (10 %, 10 %, 5 %); at 10 Mbit/s they are exactly
+        # the class defaults above.
+        link = os.environ.get("FABRIC_LINK_MBPS")
+        if link:
+            self.LINK_MBPS = float(link)
+            self.ELEPHANT_MBPS = 0.1 * self.LINK_MBPS
+            self.MARGIN_MBPS = 0.1 * self.LINK_MBPS
+            self.LOG_MIN_MBPS = 0.05 * self.LINK_MBPS
+        dl = os.environ.get("FABRIC_SPINE_DELAYS_MS")
+        self.delay_ms = ([float(x) for x in dl.split(",")] if dl
+                         else list(DEFAULT_SPINE_DELAY_MS))
         self.policy = os.environ.get("HEDERA_POLICY", self.POLICY)
         if self.policy not in self.POLICIES:
             raise ValueError("HEDERA_POLICY must be one of %s" % (self.POLICIES,))
@@ -117,6 +132,10 @@ class HederaController(ECMPController):
         self.waiting = {}         # xid -> hub.Event
         self.ports = {}           # (leaf, port) -> (tx_bytes, duration_ns, t_rx)
         self.U = {}               # leaf -> {k: Mbit/s}
+        # Chunk 8 (fat-tree): tx rate of every shaped link (dpid, port), Mbit/s,
+        # and its capacity (LINK_MBPS unless the runner reported a degrade)
+        self.L = {}
+        self.cap = {}
         self.round = 0
         self.n_packet_in = 0
         d = os.environ.get("FABRIC_LOG_DIR")
@@ -126,7 +145,9 @@ class HederaController(ECMPController):
                        cooldown_s=self.COOLDOWN_S if self.policy == "cooldown" else None,
                        margin_mbps=self.MARGIN_MBPS if self.policy == "cooldown" else None,
                        link_mbps=self.LINK_MBPS, count_idle_s=self.COUNT_IDLE_S,
-                       spine_delay_ms_config=list(DEFAULT_SPINE_DELAY_MS)))
+                       log_min_mbps=self.LOG_MIN_MBPS,
+                       spine_delay_ms_config=list(self.delay_ms),
+                       delays_source="configuration (runner), not measured"))
         self.threads.append(hub.spawn(self._poll_loop))
 
     def _log(self, rec):
@@ -167,8 +188,8 @@ class HederaController(ECMPController):
             return
         leaf = self.leaf_of_dpid[dp.id]
         dleaf = self.by_ip[ip.dst]["leaf"]
-        if dleaf == leaf:
-            return
+        if dleaf == leaf or (self.ft and self.by_ip[ip.dst]["pod"] == self.by_ip[ip.src]["pod"]):
+            return                        # fat-tree: only inter-pod flows have 4 paths
         f = dict(src=ip.src, dst=ip.dst, sport=tc.src_port, dport=tc.dst_port)
         self.flows[key] = Flow(key, f, leaf, dleaf, time.time())
         parser = dp.ofproto_parser
@@ -192,7 +213,8 @@ class HederaController(ECMPController):
         fl = self.flows.get(key)
         if fl is None:
             src, dst = self.by_ip.get(f["src"]), self.by_ip.get(f["dst"])
-            if src is None or dst is None or src["leaf"] == dst["leaf"]:
+            if src is None or dst is None or src["leaf"] == dst["leaf"] or \
+                    (self.ft and src["pod"] == dst["pod"]):
                 return
             fl = self.flows[key] = Flow(key, dict(src=f["src"], dst=f["dst"], sport=int(f["sport"]),
                                                   dport=int(f["dport"])),
@@ -206,7 +228,7 @@ class HederaController(ECMPController):
                 continue
             parser = dp.ofproto_parser
             self._flow(dp, PRIO_COUNT, self._match5(parser, fl.f),
-                       [parser.OFPActionOutput(fl.dleaf)], cookie=COOKIE_SPINE)
+                       [parser.OFPActionOutput(self.core_port(fl.dleaf))], cookie=COOKIE_SPINE)
         fl.spine_rules = True
 
     # ---- stats collection ----------------------------------------------------
@@ -245,6 +267,9 @@ class HederaController(ECMPController):
                 reqs.append(("flow", dpid) + self._request(dp, parser.OFPFlowStatsRequest(dp)))
                 reqs.append(("port", dpid) + self._request(
                     dp, parser.OFPPortStatsRequest(dp, 0, ofp.OFPP_ANY)))
+            elif dpid in self.agg_of_dpid:          # fat-tree: link loads only
+                reqs.append(("port", dpid) + self._request(
+                    dp, parser.OFPPortStatsRequest(dp, 0, ofp.OFPP_ANY)))
             else:
                 reqs.append(("flow", dpid) + self._request(dp, parser.OFPFlowStatsRequest(
                     dp, cookie=COOKIE_SPINE, cookie_mask=0xFFFFFFFFFFFFFFFF)))
@@ -268,6 +293,21 @@ class HederaController(ECMPController):
         """Rates and paths from one round of stats."""
         spine_seen = {}               # key -> {k: byte delta}
         for what, dpid, body in replies:
+            if what == "port" and self.ft:
+                for s in body:
+                    if not 1 <= s.port_no <= 4:
+                        continue
+                    lk = (dpid, s.port_no)
+                    cur = (s.tx_bytes, self._dur_ns(s), now)
+                    prev = self.ports.get(lk)
+                    if prev:
+                        d_ns = cur[1] - prev[1]
+                        if d_ns <= 0:
+                            d_ns = (cur[2] - prev[2]) * 1e9
+                        if d_ns > 0:
+                            self.L[lk] = (cur[0] - prev[0]) * 8e3 / d_ns
+                    self.ports[lk] = cur
+                continue
             if what == "port":
                 leaf = self.leaf_of_dpid[dpid]
                 u = self.U.setdefault(leaf, {})
@@ -346,32 +386,83 @@ class HederaController(ECMPController):
               ("" if cool else ",cooling")
         return gain > self.MARGIN_MBPS and cool, why
 
+    # ---- path view: leaf-spine (per-leaf uplinks) or fat-tree (shaped links) ----
+    def _view(self):
+        """A copy of the load view the policy may update within one round."""
+        if self.ft:
+            return {lk: v * self.LINK_MBPS / self.cap.get(lk, self.LINK_MBPS)
+                    for lk, v in self.L.items()}
+        return {leaf: dict(u) for leaf, u in self.U.items()}
+
+    def _links(self, fl, k):
+        return ftlayout.path_links(self.lay, fl.leaf, fl.dleaf, k)
+
+    def _loads(self, fl, U):
+        """{k: load of path k for flow fl} or None if not all are measured.
+        Fat-tree: the most loaded shaped link of the path (capacity-normalised)."""
+        if not self.ft:
+            u = U.get(fl.leaf)
+            return u if u is not None and len(u) == self.lay["n_spines"] else None
+        out = {}
+        for k in range(1, self.lay["n_spines"] + 1):
+            ls = self._links(fl, k)
+            if not all(lk in U for lk in ls):
+                return None
+            out[k] = max(U[lk] for lk in ls)
+        return out
+
+    def _n_on(self, fl, k, cands):
+        """Elephants on path k as seen from fl (fl itself counts if on k)."""
+        if not self.ft:
+            return sum(1 for g in cands if g.leaf == fl.leaf and g.path == k)
+        mine = set(self._links(fl, k))
+        return sum(1 for g in cands if mine & set(self._links(g, g.path)))
+
+    def _shift(self, fl, p, q, U):
+        """Account the moved flow's rate on its new path for the rest of the round."""
+        if not self.ft:
+            U[fl.leaf][p] -= fl.rate
+            U[fl.leaf][q] += fl.rate
+            return
+        for lk in self._links(fl, p):
+            U[lk] -= fl.rate * self.LINK_MBPS / self.cap.get(lk, self.LINK_MBPS)
+        for lk in self._links(fl, q):
+            U[lk] += fl.rate * self.LINK_MBPS / self.cap.get(lk, self.LINK_MBPS)
+
+    def _candidates(self, U):
+        return [fl for fl in self.flows.values()
+                if fl.rate >= self.ELEPHANT_MBPS and fl.path is not None
+                and self._loads(fl, U) is not None]
+
+    def _feature(self, fl, u, q, now, cands):
+        p = fl.path
+        if q is None:
+            q = min([k for k in sorted(u) if k != p], key=lambda k: (u[k], k))
+        gain = u[p] - (u[q] + fl.rate)
+        since = None if fl.t_last_move is None else now - fl.t_last_move
+        return dict(round=self.round, t=now, flow=fl.f, leaf=fl.leaf, from_spine=p,
+                    to_spine=q, rate_mbps=fl.rate, U_before={str(k): u[k] for k in sorted(u)},
+                    U_p=u[p], U_q=u[q], gain_mbps=gain,
+                    elephants_on_p=self._n_on(fl, p, cands),
+                    elephants_on_q=self._n_on(fl, q, cands), age_s=now - fl.t_syn,
+                    bytes_so_far=fl.bytes, n_prev_moves=fl.n_moves,
+                    since_last_move_s=since, path_src=fl.path_src,
+                    link_mbps=self.LINK_MBPS,
+                    delay_ms_p_config=self.delay_ms[p - 1],
+                    delay_ms_q_config=self.delay_ms[q - 1])
+
     def _decide(self, now):
         moves = []
         if self.policy == "none":
             return moves
-        U = {leaf: dict(u) for leaf, u in self.U.items()}
-        cands = [fl for fl in self.flows.values()
-                 if fl.rate >= self.ELEPHANT_MBPS and fl.path is not None
-                 and fl.leaf in U and len(U[fl.leaf]) == self.lay["n_spines"]]
-        cands.sort(key=lambda fl: (-U[fl.leaf][fl.path], -fl.rate, fl.key))
+        U = self._view()
+        cands = self._candidates(U)
+        cands.sort(key=lambda fl: (-self._loads(fl, U)[fl.path], -fl.rate, fl.key))
         for fl in cands:
-            u = U[fl.leaf]
+            u = self._loads(fl, U)
             p = fl.path
-            others = [k for k in sorted(u) if k != p]
-            q = min(others, key=lambda k: (u[k], k))
-            gain = u[p] - (u[q] + fl.rate)
-            since = None if fl.t_last_move is None else now - fl.t_last_move
-            n_p = sum(1 for g in cands if g.leaf == fl.leaf and g.path == p)
-            n_q = sum(1 for g in cands if g.leaf == fl.leaf and g.path == q)
-            feat = dict(round=self.round, t=now, flow=fl.f, leaf=fl.leaf, from_spine=p,
-                        to_spine=q, rate_mbps=fl.rate, U_before={str(k): u[k] for k in sorted(u)},
-                        U_p=u[p], U_q=u[q], gain_mbps=gain,
-                        elephants_on_p=n_p, elephants_on_q=n_q, age_s=now - fl.t_syn,
-                        bytes_so_far=fl.bytes, n_prev_moves=fl.n_moves,
-                        since_last_move_s=since, path_src=fl.path_src,
-                        delay_ms_p_config=DEFAULT_SPINE_DELAY_MS[p - 1],
-                        delay_ms_q_config=DEFAULT_SPINE_DELAY_MS[q - 1])
+            feat = self._feature(fl, u, None, now, cands)
+            q, gain = feat["to_spine"], feat["gain_mbps"]
             go, why = self._rule(feat)
             feat["why"] = why
             if not go:
@@ -385,14 +476,13 @@ class HederaController(ECMPController):
                 fl.n_moves += 1
                 fl.t_last_move = now
                 fl.moves.append((now, p, q))
-                u[p] -= fl.rate
-                u[q] += fl.rate
+                self._shift(fl, p, q, U)
             self.logger.info("round %d: move %s s%d -> s%d (r=%.2f, gain=%.2f) ok=%s",
                              self.round, fl.key, p, q, fl.rate, gain, rep.get("ok"))
         return moves
 
     def _poll_loop(self):
-        n_sw = len(self.leaf_of_dpid) + len(self.spine_of_dpid)
+        n_sw = self.n_switches()
         while len(self.dps) < n_sw:
             hub.sleep(0.1)
         t_next = time.time() + self.POLL_S
@@ -411,6 +501,8 @@ class HederaController(ECMPController):
                     collect_ms=(now - t_req) * 1e3, missing_replies=missing,
                     U={str(leaf): {str(k): v for k, v in sorted(u.items())}
                        for leaf, u in self.U.items()},
+                    **(dict(L={"%x:%d" % lk: v for lk, v in sorted(self.L.items())})
+                       if self.ft else {}),
                     n_tracked=len(self.flows), n_packet_in=self.n_packet_in,
                     flows=[dict(flow=fl.f, rate=fl.rate, path=fl.path, path_src=fl.path_src,
                                 spine_bytes={str(k): v for k, v in fl.spine_bytes.items()},
@@ -421,7 +513,34 @@ class HederaController(ECMPController):
                 self.logger.exception("poll round %d failed", self.round)
 
     def handle_cmd(self, req):
-        if req.get("cmd") == "policy":
+        cmd = req.get("cmd")
+        if cmd == "policy":
             return dict(policy=self.policy, round=self.round, n_tracked=len(self.flows),
                         n_packet_in=self.n_packet_in)
+        if cmd == "capacity":
+            # Chunk 8: a link's new capacity (the mid-run degrade), as the switch
+            # would report its port speed; link = [dpid, port], mbps
+            lk = (int(req["link"][0]), int(req["link"][1]))
+            self.cap[lk] = float(req["mbps"])
+            self._log(dict(kind="capacity", t=time.time(), link="%x:%d" % lk,
+                           mbps=self.cap[lk]))
+            return dict(ok=True)
+        if cmd == "features":
+            # Chunk 8 dataset: the pre-move feature record the policy would build
+            # for moving `flow` to spine/core `to`, from the last round's view
+            f = req["flow"]
+            fl = self.flows.get((f["src"], f["dst"], int(f["sport"]), int(f["dport"])))
+            if fl is None or fl.path is None:
+                return dict(ok=False, error="flow not tracked or path unknown")
+            U = self._view()
+            u = self._loads(fl, U)
+            if u is None:
+                return dict(ok=False, error="path loads not measured yet")
+            cands = self._candidates(U)
+            if fl not in cands:
+                cands = cands + [fl]
+            feat = self._feature(fl, u, int(req["to"]), time.time(), cands)
+            feat["ok"] = True
+            feat["is_elephant"] = fl.rate >= self.ELEPHANT_MBPS
+            return feat
         return None

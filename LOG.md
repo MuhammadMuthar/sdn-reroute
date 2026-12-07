@@ -1610,3 +1610,309 @@ Mutahar's decision.
 - Stage 2 PDF: the pilot is no longer listed as open; its result replaces the
   100 Mbit/s 16-trial pilot sentence.
 - No experiment was run in this session.
+
+## 2026-11-14 Chunk 7b: five-controller comparison where a reroute costs something (laptop), pre-registration
+
+Mutahar chose "Both" (via the project thread): this chunk is the comparison at
+long-path delays; the k=4 fat-tree with data-centre delays is a later chunk.
+Branch claude/chunk7b-compare from origin/claude/progress-report-2 (which does
+not yet contain the regime-100-bbr-* run directories of Chunk 7a; they are on
+claude/chunk7-regime, commit 28a0947d). Boot a4dff7ba. Written before any run
+of this chunk.
+
+### Setting (fixed for everything below)
+100 Mbit/s links, leaf queues 200 packets, spine netem limit 1000 (Chunk 7a
+scaling), spine one-way delays 1/1/20/50 ms, cubic, RACK on (tcp_recovery 1),
+set and read back in every host namespace. Runner keeps only the moved flow's
+pcaps (damage dataset) or none (comparison runs); receiver traces as before.
+
+### Controller changes (no rule changes)
+- The Hedera-style family reads the link rate and the configured spine delays
+  from the runner (env FABRIC_LINK_MBPS, FABRIC_SPINE_DELAYS_MS). Elephant
+  threshold, cooldown margin and the log threshold stay 10 %, 10 % and 5 % of
+  the link rate (10, 10, 5 Mbit/s here; exactly 1, 1, 0.5 at 10 Mbit/s as
+  before). The controller knows path delays from configuration, as before
+  (not measured); stated in every policy log's config record.
+- New controller-visible features (controllers/cost.py DERIVED), all computed
+  at decision time from the feature record: link_mbps; delay_ratio_qp = d_q /
+  d_p (configured one-way delays); window_ratio_q = (r_f x 2 d_p) / (link x 2
+  d_q), the moved flow's current window estimate against q's bandwidth-delay
+  product; q_empty = 1 if no elephant is on q. FormulaCost gets one more
+  pre-registered term, ramp = q_empty x max(0, link - r_f x d_p / d_q)
+  (Mbit/s; the rate the flow would get on q with its current window, below
+  the link), coefficient fitted like the others. Rule unchanged: move only if
+  gain_bytes > C_hat (both over 10 s) and the 5 s cooldown has passed.
+
+### Workloads
+- W1 "longpath_stagger" (designed so the situation arises, said openly): 8
+  elephants h1..h8 -> h9..h16 (8 hosts per leaf, so no two elephants share a
+  host link; corrected before any run: the first draft had two elephants per
+  receiver, whose shared downlink would hide the path), starts uniform in [0, 20] s,
+  durations uniform integer [10, 20] s, run 45 s, Poisson mice as in
+  ecmp_mixed (10/s per source, 2-40 s). With 0-6 elephants active on 4 paths,
+  ECMP collisions on the fast spines leave the slow spines empty, so the
+  least-loaded choice is often an empty 20 or 50 ms path.
+- W2 ecmp_mixed (4 elephants for 30 s, mice) unchanged, at these delays: the
+  existing, not hand-picked workload.
+- Feasibility before the campaign (not a comparison result): one W1 run with
+  Hedera-style; it must make moves onto s3 or s4 while that spine is empty. If
+  it never does, W1 is changed before the campaign and the change logged.
+
+### Damage dataset (deliberate reroutes, Chunk 5 method)
+`damage_design.py --trials-per-pair 5 --cap-mode fq --cap-scale 10
+--t-move-range 6,14 --placed-only`: 60 trials, every ordered spine pair 5
+times, elephants on source / destination drawn as in Chunk 5 (0-2 each),
+caps none / 60 / 30 Mbit/s (fq pacing), mice on or off, previous moves and
+flaps as in Chunk 5, t_move uniform in [6, 14] s (flow ages 6-14 s);
+monitor-only controller, matched no-move arm, Chunk 5 labels and exclusions.
+Model inputs: cost.FEATURES only.
+
+### Models
+analysis/damage_model.py unchanged in method: GroupKFold by spine pair (12
+groups -> 10 folds), mean / formula / tree / gbr, target the destination-path
+total deficit at W10 (bytes), MAE per fold with CI, pooled MAE, decision
+agreement (rule's verdict with C_hat vs with the measured damage). Final fits
+on all rows -> models/chunk7b/ (formula.json, damage_model.joblib = gbr); the
+cost-aware controllers load them from there (runner --cost-models).
+
+### Comparison
+Five controllers (ecmp, hedera, cooldown, costaware_formula, costaware_ml),
+seeds 1-10, every controller on every seed (block-randomised order, as Chunk
+4), W1 first, then W2. analysis/chunk7b.py: mean ± 95 % CI per controller,
+contrasts paired by seed (t CI on the differences).
+- Primary contrasts: costaware_formula - hedera and costaware_ml - hedera on
+  elephant goodput mean, elephant goodput min (worst elephant of the run),
+  and total elephant bytes delivered; each controller - ecmp on the same three.
+- Secondary: reroutes per minute, flaps per minute, moves onto s3 (20 ms) and
+  s4 (50 ms) per run, mice FCT p50 / p99, retransmissions; damage per run in
+  MB from matched replays of the controllers' reroutes only if time allows.
+- Exclusions: a run with an error or an elephant that did not finish is
+  excluded with its whole seed for the contrasts that involve it (Chunk 4).
+- Predictions (stated now): (P1) Hedera-style beats ECMP on elephant goodput
+  mean in W1 and W2 (CI > 0), as at 10 Mbit/s. (P2) The cost-aware
+  controllers make fewer moves onto s3/s4 than Hedera-style (CI < 0). (P3)
+  On the primary goodput contrasts against Hedera-style no direction is
+  predicted: Chunk 7a measured the damage against a flow that was on the long
+  path all along, while a held-back move also leaves the collision on the
+  source in place; we report the sign we get. (P4) If the damage model
+  predicts the ramp, holding back moves onto empty long paths raises the
+  worst elephant's goodput less than it lowers the mean (exploratory).
+
+### Code and feasibility (before the dataset and the comparison)
+- controllers/hedera.py: link rate and configured delays from the runner
+  (FABRIC_LINK_MBPS, FABRIC_SPINE_DELAYS_MS), thresholds 10 / 10 / 5 % of the
+  link, `link_mbps` in the feature record. controllers/cost.py: link_mbps,
+  delay_ratio_qp, window_ratio_q, q_empty, FormulaCost term `ramp`.
+  controllers/costaware.py: COST_MODEL_DIR. runner.py: passes the env,
+  `--cost-models`, campaign `--spine-delays` / `--sysctl`. traffic.py:
+  longpath_stagger (start_range / dur_range). damage_design.py: `--cap-scale`,
+  `--t-move-range`, `--placed-only` now also for the random draw (dropping the
+  elephants on neither p nor q; the draw itself is unchanged).
+  damage_dataset.py: elephant count threshold 10 % of the run's link rate,
+  link_mbps feature. damage_model.py: gain clipped at each row's link rate.
+  ecmp_mixed schedules are byte-identical to before (same sha256 for seed 1).
+  Tests: 40 pass (tests/test_chunk7b.py added).
+- Feasibility (results/compare7b/feas-hedera-W1, Hedera-style, W1, seed 101,
+  not one of the campaign seeds): run ok in 107 s; the controller logged
+  link 100, elephant threshold 10 Mbit/s, delays 1/1/20/50 (configuration);
+  every host read back cubic and tcp_recovery 1; 10 moves, of them onto an
+  empty s3/s4 (no elephant on q, U_q about 0): s2 -> s4 at 7.2 s, s3 -> s4 at
+  28.2 s, s1 -> s3 at 30.2 s (and s4 -> s3 at 4.2 s). W1 kept as designed.
+- Dataset campaign started 11:59 UTC (scripts/chunk7b_campaign.sh dataset,
+  design seed 77: 60 trials, 1-4 elephants per trial, caps none 30 / 60M 16 /
+  30M 14, n_q 0: 24, 1: 27, 2: 9, previous move in 19).
+
+### Dataset and models (2026-11-14, 11:59-14:1x UTC dataset; models 18:40 UTC)
+- results/dataset/dataset7b-2026-11-14: 120 of 120 runs ok, same boot; 59 of
+  60 trials labelled (trial 3 excluded: E1 not seen on its previous spine).
+- Destination-path total at W10 (Mbit/s, mean ± 95 % CI): all 1.15 ± 1.41;
+  fast -> slow 2.27 ± 3.26; n_q = 0 2.89 ± 3.47 (MB over 10 s: see summary.md).
+  Large only for uncapped flows moved onto an empty, longer path (trials 13,
+  41, 50, 54: 38.7, 10.3, 8.9, 7.9 Mbit/s); capped flows lose nothing.
+- results/model/model7b-2026-11-14: dest-total MAE (kB, GroupKFold 10 by
+  pair) mean 2875 ± 1894, formula 3333 ± 2446, tree 3144 ± 1791, gbr 3608 ±
+  2024: no estimator beats predicting the mean; decision agreement 0.39-0.43.
+  Models saved to models/chunk7b/.
+- NOT RUN YET: the five-controller campaign (scripts/chunk7b_campaign.sh w1,
+  then w2, ~1.5 h + 1.2 h) and analysis/chunk7b.py. Stopped at the usage limit.
+
+### Five-controller comparison (campaign 2026-11-15 13:13-15:37 UTC; analysis 2026-11-30)
+- scripts/chunk7b_campaign.sh w1 (13:13-14:40 UTC) then w2 (14:40-15:37 UTC):
+  100 of 100 runs ok, no errors, every elephant finished, no exclusions.
+  The results were left uncommitted on the laptop (session ended at the usage
+  limit); found and analysed on 2026-11-30 without re-running anything.
+- Boot caveat: all 100 runs carry boot_id a4dff7ba (the Chunk 7a boot), so
+  ECMP's dp_hash seed is the same for all five controllers in both
+  workloads. The analysis was run on a later boot (2026-11-30); it reads
+  only files, so the boot does not matter for it. Any future replay of
+  these ECMP runs cannot reproduce their hashing (that boot is gone).
+- `.venv/bin/python analysis/chunk7b.py --camp results/compare7b/w1-longpath_stagger
+  --camp results/compare7b/w2-ecmp_mixed --out results/compare7b/summary
+  --fig figures/chunk7b_comparison.png` -> summary/chunk7b_summary.md (+ csv).
+- Elephant goodput mean, Mbit/s (mean ± 95 % CI over 10 runs), W1 / W2:
+  ECMP 54.2 ± 7.7 / 63.5 ± 8.0; Hedera-style 65.1 ± 4.1 / 87.4 ± 2.7;
+  cooldown 65.9 ± 4.2 / 86.6 ± 3.7; formula 64.1 ± 3.8 / 87.9 ± 2.0;
+  ML 66.2 ± 5.0 / 87.4 ± 2.5.
+- P1 supported: Hedera-style minus ECMP +10.9 [4.25, 17.6] (W1), +23.9
+  [16.5, 31.2] (W2).
+- P3 (no direction): every cost-aware minus Hedera-style goodput contrast
+  (mean, worst, total bytes) has a CI that includes 0, both workloads.
+  W1 mean: formula -1.07 [-2.81, 0.68], ML +1.07 [-1.58, 3.73]; worst
+  elephant formula -5.46 [-11.5, 0.55], ML -3.2 [-12.5, 6.1].
+- P2: W1 supported for empty-s3/s4 moves (formula -2.1 [-3.0, -1.2], ML -2.4
+  [-3.8, -1.0]) and s3 moves; s4 moves supported for ML only (formula -1.6
+  [-3.33, 0.13]). W2 not supported (Hedera-style makes < 1 such move per run,
+  so there is nothing to hold back).
+- The cost-aware controllers cut W1 reroutes (per run: Hedera-style 15.4,
+  formula 10.4, ML 8.2, cooldown-only 5.4) and retransmissions, but
+  cooldown-only cuts more of both and has the same goodput: the cost rule
+  adds no measurable benefit over a plain cooldown here.
+- Damage bytes: not measured in live runs (no matched replays; LOG.md said
+  "only if time allows"). Predicted damage of the executed moves (cost_bytes
+  in the policy log, cost-aware only), MB per run: W1 formula 21.4, ML 16.5;
+  W2 formula 4.8, ML 4.1. Hedera-style logs no prediction.
+- Check: the goodput-mean and reroute contrasts vs Hedera-style recomputed
+  with separate code from chunk7b_runs.csv (pandas + scipy t): identical.
+  Not yet independently recomputed from raw files by a separate agent.
+
+## 2026-11-30 Chunk 8: k=4 fat-tree, AI-training rounds, pre-registration
+
+Mutahar chose (project thread, 2026-11-30) to go ahead with the fat-tree and
+AI-round traffic after Chunk 7b. Branch claude/chunk8-fattree from
+claude/chunk7b-compare (5bbcdb59). Experiments must finish by 2026-12-08.
+Written before any fat-tree code or run exists; nothing below has been seen.
+
+### Setting
+- k=4 fat-tree: 4 pods x (2 edge, 2 aggregation), 4 cores, 2 hosts per edge
+  (16 hosts, 20 switches). Edge and aggregation egress ports: HTB 100 Mbit/s +
+  pfifo 200 packets (as 7b). Core egress ports: netem delay only, core k
+  one-way d_k = 1, 1, 20, 50 ms (the 7b gap, the only regime where 7a measured
+  damage). Host NICs netem 10 us (TSQ fix). cubic, RACK on, offloads off.
+  Rootless (scripts/userns.sh).
+- Paths: an inter-pod flow has 4 paths, one per core k (via aggregation
+  (k+1)//2 of each pod). The ingress edge pushes VLAN k (ECMP select group, one
+  bucket per k, or a per-flow prio-200 pin); aggregation forwards up by VLAN,
+  down by destination MAC; cores by destination MAC; the egress edge pops the
+  tag. A reroute is still one flow-mod on one switch.
+- ARP: no static ARP. Edges send ARP to the controller, which answers from its
+  host table (proxy ARP); no switch has a flood rule, so the loops of the
+  fat-tree carry no broadcast. Checked by an all-pairs ping in feasibility.
+- Path load (Hedera-style view, all controllers): tx rate of every shaped
+  link from port stats, divided by the link's capacity and scaled to the
+  nominal rate; path load = max over the path's shaped links (edge up,
+  aggregation up, destination aggregation down). "Elephants on p" = elephants
+  whose path shares a shaped link with p. Mid-run degrade: the runner tells
+  the controller the link's new capacity (a stand-in for the switch reporting
+  port speed); ECMP ignores it.
+
+### Workload (AI-training rounds)
+- ring8: 8 workers, one per edge (the edge's first host), ring order a seeded
+  permutation in which consecutive workers are in different pods; each worker
+  sends to the next over ONE persistent TCP connection (seeded source port,
+  so ECMP's collisions depend on the seed). Rounds are synchronous: all 8
+  flows start together, each sends B = 12.5 MB (1 s at 100 Mbit/s); the round
+  ends when the last byte of the slowest flow is received; then a compute gap
+  g = 0.3 s; next round. Plus 4 background elephants (iperf3 from the second
+  host of seeded edges to the second host of an edge in another pod, start
+  U[0, 3] s, until the end, paced at 40 Mbit/s with --fq-rate). 60 s per run.
+- W1 = ring8. W2 = ring8 + degrade: at t = 20 s the uplink aggregation(pod 1,
+  1) -> core 1 drops from 100 to 20 Mbit/s for the rest of the run.
+
+### Metric (primary)
+Round completion time = round start to the last byte of the slowest of its 8
+flows (receiver clock; all namespaces share one clock). Per run: mean over
+rounds that start in [5, 55] s and complete; and p99 (nearest rank) of the
+same rounds. Contrasts use the per-run values, paired by seed.
+
+### Comparison
+Five controllers (ecmp, hedera, cooldown, costaware_formula, costaware_ml),
+thresholds as 7b (elephant 10 % of link, 1 s polling, cooldown 5 s and 10 %
+margin), seeds 1-10, block-randomised; all 50 runs of W1 on one boot, then
+all 50 of W2 on one boot (ECMP's hash). Contrasts (t CI on per-seed
+differences): costaware_{formula,ml} - hedera, costaware_{formula,ml} -
+cooldown, hedera - ecmp, cooldown - hedera. Secondary: rounds completed,
+moves, flaps, moves onto cores 3/4, background goodput, retransmissions.
+
+### Damage dataset and models (fat-tree, round-time target)
+- 40 matched trials (80 runs), design seed 88, W1 workload with every flow
+  pinned to a seeded path from the start; at t_move ~ U[15, 25] s the runner
+  moves one ring flow E from p to a seeded q != p (move run) or not (twin).
+  Monitor-only controller (ecmp_mon); just before t_move, in both runs, the
+  runner asks the controller for E's pre-move feature record for p -> q (the
+  same code path as a live decision).
+- Label: Delta = training-time delay of the move: [T_end(r0+K) -
+  T_end(r0-1)] in the move run minus the same in the twin, r0 = round in
+  progress at t_move, K = rounds the twin completes in (t_move, t_move+10].
+  Cost label C = gain_bytes + Delta x 12.5e6 bytes/s, so the UNCHANGED rule
+  "move if gain_bytes > C_hat" means "move if the predicted Delta < 0". Also
+  dest_total_deficit_W10 (bytes of E and the flows sharing a link with q over
+  10 s, twin minus move), for the cross-topology test.
+- Estimators as analysis/damage_model.py (mean, formula, tree, gbr; fixed
+  hyperparameters), the formula with one added term, gain_bytes (needed for
+  C). 10-fold CV within the fat-tree. Deployed: formula and gbr fitted on all
+  fat-tree rows with target C (models/chunk8).
+- Topology split: target dest_total_deficit_W10; train on the 7b leaf-spine
+  dataset, test on the fat-tree, and the reverse; MAE vs the training mean.
+
+### Predictions and the pass/fail rule (stated now)
+- P1: Hedera-style has a lower mean round time than ECMP (CI < 0), W1 and W2.
+- P2: the cost-aware controllers move less than Hedera-style (CI < 0).
+- PASS for the cost-aware idea only if a cost-aware controller's mean round
+  time is lower than BOTH Hedera-style and cooldown-only (CI < 0) in at least
+  one workload and not higher (CI > 0) than either in the other. Otherwise
+  FAIL. The same rule on p99 is reported, not decisive.
+- Model: the fat-tree ML model "works" if its CV MAE on C is below the mean
+  baseline's with non-overlapping fold CIs.
+- Allowed after feasibility, before any campaign (logged): B, g, background
+  rate, run length, warm-up; nothing after the first campaign run.
+
+### Chunk 8 runs and results (2026-11-30)
+- Feasibility (boot 2ae484d3, results/ft/feas*): fat-tree, proxy ARP (all 240
+  pairs ping, 0 % loss), VLAN paths, pins/moves, degrade, probes and cost-aware
+  wiring all work; ~78 s per run. No parameter changed after feasibility.
+- Damage dataset (scripts/chunk8_campaign.sh dataset): trials 1-30 (60 runs) on
+  boot 2ae484d3, 16:14-17:33 PKT. The laptop was on battery from at least
+  16:50 and lost power at 17:33 (journal ends mid-run, no shutdown entry);
+  the partial run t31-move was deleted. Trials 31-40 ran on boot bd003a2b
+  (19:07-19:33). Every flow in a trial is pinned, so the ECMP hash plays no
+  part and both arms of each trial are on one boot. From then on the whole
+  chain ran detached (scripts/chunk8_all.sh, setsid nohup, systemd-inhibit
+  sleep:idle:handle-lid-switch).
+- Dataset (results/ftdata/ftdata-2026-11-30/dataset): 40 of 40 trials usable.
+  Training-time delay of one move, Delta (s, mean ± 95 % CI): all -0.07 ±
+  0.47; fast -> slow +0.43 ± 0.92 (n 15); slow -> fast -0.47 ± 0.84 (n 14);
+  same class -0.25 ± 0.76 (n 11). No class has a CI that excludes 0.
+- Models (results/model/model8-2026-11-30, models/chunk8), target C =
+  cost_round_bytes, 10-fold group CV, MAE MB (mean ± 95 % CI over folds):
+  mean 24.7 ± 8.9, formula (with the gain term) 13.6 ± 5.8, tree 17.4 ± 6.0,
+  gbr 14.4 ± 5.5; decision agreement 0.53-0.62. Pre-registered test (fold
+  CIs not overlapping the mean's): NOT met by any estimator; the ML model
+  does not "work" by our own rule.
+- Topology split (dest_total_deficit_W10, MAE kB [bootstrap CI]): leaf-spine
+  -> fat-tree: mean 7510 [5495, 9899], formula 7701, tree 8249, gbr 7074
+  [5139, 9439] (fat-tree's own mean 7374): no estimator transfers better than
+  a constant. Fat-tree -> leaf-spine: mean 2243 [1056, 3931], formula 4852,
+  tree 7021, gbr 4592: the learned estimators are worse than the constant.
+- Comparison (scripts/chunk8_campaign.sh w1, w2): all 100 runs on boot
+  bd003a2b (W1 19:33-20:37, W2 20:37-21:42 PKT), no errors, no exclusions.
+  analysis/chunk8.py -> results/ft/summary/chunk8_summary.md,
+  figures/chunk8_comparison.png. Mean round time (s), W1 / W2: ECMP 2.85 /
+  3.11, Hedera-style 2.40 / 2.91, cooldown 2.22 / 3.04, formula 2.28 / 3.12,
+  ML 2.61 / 3.09. Moves per run W1 / W2: 0, 123 / 149, 25 / 32, 50 / 56,
+  52 / 60.
+- P1: supported in W1 (Hedera-style - ECMP -0.45 [-0.71, -0.20] s), NOT in W2
+  (-0.19 [-0.79, 0.40]). P2 supported in both (formula -73 / -93, ML -71 /
+  -89 moves per run vs Hedera-style).
+- Decision: FAIL. No cost-aware controller is below both Hedera-style and
+  cooldown-only in either workload; ML is worse than both in W1 (+0.21
+  [0.06, 0.35] vs Hedera-style, +0.39 [0.06, 0.71] vs cooldown). On p99 in
+  W2 both cost-aware controllers are worse than Hedera-style (+0.87 [0.40,
+  1.34], +0.98 [0.51, 1.45]), as is cooldown (+1.36): holding back moves
+  costs tail rounds once a link degrades.
+- The degrade hurt ECMP less than in feasibility (3.11 s vs 5.23 s for seed
+  101): it only matters when a ring flow's ECMP path crosses a11 -> c1, which
+  depends on the seed.
+- Check: per-run mean round times recomputed from rounds.csv and the five
+  key contrasts recomputed with separate code (pandas + scipy t): identical.
+  Not yet independently recomputed from the raw receiver files by a separate
+  agent.

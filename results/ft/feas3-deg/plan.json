@@ -1,0 +1,50 @@
+{
+ "controllers": [
+  "ecmp",
+  "cooldown",
+  "costaware_formula"
+ ],
+ "scenario": "ring8_degrade",
+ "runs": 1,
+ "seed": 101,
+ "order": [
+  [
+   1,
+   "ecmp"
+  ],
+  [
+   1,
+   "costaware_formula"
+  ],
+  [
+   1,
+   "cooldown"
+  ]
+ ],
+ "topo": "fattree",
+ "queue_pkts": 200,
+ "mbps": 100.0,
+ "started": "2026-11-30T16:09:48+0500",
+ "host": "muhammad-muthar-HP-EliteBook-840-G8-Notebook-PC",
+ "kernel": "7.0.0-44-generic",
+ "argv": [
+  "experiments/ftrunner.py",
+  "campaign",
+  "--controllers",
+  "ecmp,cooldown,costaware_formula",
+  "--scenario",
+  "ring8_degrade",
+  "--runs",
+  "1",
+  "--seed",
+  "101",
+  "--sysctl",
+  "net.ipv4.tcp_congestion_control=cubic,net.ipv4.tcp_recovery=1",
+  "--cost-models",
+  "models/chunk7b",
+  "--out",
+  "results/ft/feas3-deg"
+ ],
+ "cost_models": "models/chunk7b",
+ "boot_id": "2ae484d3-0e97-404d-9dea-da9ce3ee4881"
+}
